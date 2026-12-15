@@ -1,0 +1,2742 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ผจญภัยแดนมหัศจรรย์ พิชิต RT ป.๑</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Sarabun & Mali (Thai looped/headed legible fonts) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Firebase SDKs (Optional for Online Multiplayer) -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --font-display: 'Mali', 'Sarabun', sans-serif;
+            --font-body: 'Sarabun', sans-serif;
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: var(--font-body);
+            background: #e0f2fe;
+        }
+        .font-mali {
+            font-family: var(--font-display);
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Custom 3D-like Tactile Buttons for Kids */
+        .btn-kid {
+            transition: all 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 rgba(0,0,0,0.2);
+        }
+        .btn-kid:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2);
+        }
+        .btn-yellow {
+            background: linear-gradient(180deg, #fde047 0%, #facc15 100%);
+            border: 3px solid #ca8a04;
+            color: #422006;
+        }
+        .btn-green {
+            background: linear-gradient(180deg, #4ade80 0%, #22c55e 100%);
+            border: 3px solid #15803d;
+            color: #052e16;
+        }
+        .btn-blue {
+            background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);
+            border: 3px solid #1d4ed8;
+            color: #ffffff;
+        }
+        .btn-pink {
+            background: linear-gradient(180deg, #f472b6 0%, #ec4899 100%);
+            border: 3px solid #be185d;
+            color: #ffffff;
+        }
+        .btn-orange {
+            background: linear-gradient(180deg, #fb923c 0%, #f97316 100%);
+            border: 3px solid #c2410c;
+            color: #ffffff;
+        }
+        /* Floating Nameplates in 3D */
+        .player-label {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            pointer-events: none;
+            background: rgba(255, 255, 255, 0.92);
+            border: 2px solid #3b82f6;
+            border-radius: 999px;
+            padding: 2px 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #1e3a8a;
+            white-space: nowrap;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.15);
+            z-index: 5;
+        }
+        .player-label.me {
+            background: #fef08a;
+            border-color: #eab308;
+            color: #713f12;
+            font-size: 14px;
+            z-index: 6;
+        }
+        /* Animations */
+        @keyframes bounceSlow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-bounce-slow {
+            animation: bounceSlow 2.2s infinite ease-in-out;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        /* Custom Scrollbar for Teacher Panel */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- 3D Canvas Container -->
+    <div id="canvas-container"></div>
+    <!-- Container for Floating 3D Nameplates -->
+    <div id="labels-container" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+    <!-- Top Global Utility Bar (Audio & Fullscreen) -->
+    <div class="fixed top-3 right-3 z-50 flex items-center gap-2">
+        <button id="btn-toggle-sound" onclick="AudioEngine.toggleMute()" title="เปิด/ปิดเสียง"
+            class="btn-kid bg-white/95 hover:bg-white border-2 border-slate-300 rounded-2xl p-2.5 text-xl shadow-md flex items-center justify-center">
+            🔊
+        </button>
+        <button id="btn-fullscreen" onclick="toggleFullScreen()" title="ขยายเต็มหน้าจอ"
+            class="btn-kid bg-white/95 hover:bg-white border-2 border-slate-300 rounded-2xl p-2.5 text-xl shadow-md flex items-center justify-center">
+            ⛶
+        </button>
+    </div>
+
+    <!-- Custom Toast / Non-blocking Notification Banner -->
+    <div id="toast-banner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none">
+        <div id="toast-content" class="bg-slate-900/90 text-white font-mali text-lg md:text-xl px-6 py-3 rounded-full shadow-xl border-2 border-yellow-400">
+            ข้อความแจ้งเตือน
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 1: HOME & ROLE SELECTION                                       -->
+    <!-- ===================================================================== -->
+    <div id="screen-home" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-b from-sky-400/60 via-emerald-200/40 to-amber-100/60 backdrop-blur-[2px] overflow-y-auto">
+        <div class="max-w-3xl w-full bg-white/95 rounded-[2rem] border-4 border-amber-400 shadow-2xl p-5 md:p-8 text-center animate-pop my-auto">
+            <!-- Badge -->
+            <div class="inline-flex items-center gap-2 bg-amber-100 border-2 border-amber-400 text-amber-900 font-bold px-4 py-1 rounded-full text-sm md:text-base mb-3">
+                <span>🇹🇭 วิชาภาษาไทย ชั้นประถมศึกษาปีที่ ๑</span>
+                <span>•</span>
+                <span>เตรียมความพร้อม RT</span>
+            </div>
+
+            <!-- Game Title -->
+            <h1 class="font-mali text-3xl sm:text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 drop-shadow-sm leading-tight mb-2">
+                ผจญภัยแดนมหัศจรรย์<br>พิชิต RT ป.๑
+            </h1>
+            <p class="text-slate-600 text-base md:text-lg font-semibold mb-6">
+                ฝึกอ่านออกเสียง • จับคู่คำกับภาพ • ต่อประโยค • อ่านนิทานหรรษา
+            </p>
+
+            <!-- Role Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 mb-6">
+                <!-- Student Entry Card -->
+                <div class="bg-gradient-to-b from-sky-50 to-blue-100 border-4 border-blue-400 rounded-3xl p-5 flex flex-col justify-between shadow-lg">
+                    <div>
+                        <div class="text-5xl mb-2 animate-bounce-slow">🎒</div>
+                        <h2 class="font-mali text-2xl font-bold text-blue-900 mb-1">สำหรับนักเรียน</h2>
+                        <p class="text-blue-800 text-sm mb-4">เลือกตัวละครน่ารัก ผจญภัยเก็บดาว และแข่งขันกับเพื่อนๆ</p>
+                    </div>
+                    <button onclick="UI.showStudentSetup()" class="btn-kid btn-blue w-full py-3.5 rounded-2xl font-mali text-xl font-bold">
+                        🚀 เข้าเล่นเกมเลย!
+                    </button>
+                </div>
+
+                <!-- Teacher Dashboard Card -->
+                <div class="bg-gradient-to-b from-amber-50 to-orange-100 border-4 border-orange-400 rounded-3xl p-5 flex flex-col justify-between shadow-lg">
+                    <div>
+                        <div class="text-5xl mb-2">👩‍🏫</div>
+                        <h2 class="font-mali text-2xl font-bold text-orange-900 mb-1">สำหรับคุณครู</h2>
+                        <p class="text-orange-800 text-sm mb-4">สร้างห้องเรียน เลือกด่าน/โหมดสอบ RT ดูคะแนน และดาวน์โหลด CSV</p>
+                    </div>
+                    <button onclick="UI.showTeacherDashboard()" class="btn-kid btn-orange w-full py-3.5 rounded-2xl font-mali text-xl font-bold">
+                        🏫 จัดการห้องเรียน
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Instant Demo Mode Button -->
+            <div class="border-t-2 border-slate-200 pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button onclick="Game.startInstantDemo()" class="btn-kid btn-green px-6 py-2.5 rounded-2xl font-mali text-lg font-bold flex items-center gap-2">
+                    <span>⚡ ทดลองเล่นทันที (โหมดผจญภัย ๕ ด่าน)</span>
+                </button>
+                <span class="text-xs text-slate-500">ไม่ต้องสมัครสมาชิก • เล่นได้ทั้งมือถือ แท็บเล็ต และคอมพิวเตอร์</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 2: STUDENT CHARACTER & ROOM SETUP                              -->
+    <!-- ===================================================================== -->
+    <div id="screen-student-setup" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-sky-900/50 backdrop-blur-sm overflow-y-auto">
+        <div class="max-w-2xl w-full bg-white rounded-[2rem] border-4 border-blue-400 shadow-2xl p-5 md:p-7 animate-pop my-auto">
+            <div class="flex items-center justify-between mb-4">
+                <button onclick="UI.showHome()" class="btn-kid bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-4 py-2 rounded-xl text-base">
+                    ⬅️ กลับหน้าหลัก
+                </button>
+                <div class="bg-yellow-100 border-2 border-yellow-400 px-3 py-1 rounded-full font-bold text-yellow-900 text-sm">
+                    ⭐ ดาวสะสมทั้งหมด: <span id="setup-total-stars">๐</span> ดวง
+                </div>
+            </div>
+
+            <h2 class="font-mali text-2xl md:text-3xl font-bold text-center text-blue-900 mb-4">
+                ✨ เตรียมตัวออกผจญภัย ✨
+            </h2>
+
+            <!-- Nickname & Room Code -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                <div>
+                    <label class="block font-bold text-slate-700 text-base mb-1">๑. ชื่อเล่นของหนู</label>
+                    <input id="input-nickname" type="text" maxlength="14" placeholder="เช่น น้องใบเฟิร์น" value="น้องต้นกล้า"
+                        class="w-full text-xl font-bold px-4 py-3 rounded-2xl border-3 border-blue-300 focus:border-blue-500 focus:outline-none bg-blue-50/50 text-blue-950">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 text-base mb-1">๒. รหัสห้องเรียน (หรือเล่นอิสระ)</label>
+                    <input id="input-room-code" type="text" maxlength="10" placeholder="เช่น RT101" value="RT101"
+                        class="w-full text-xl font-bold px-4 py-3 rounded-2xl border-3 border-purple-300 focus:border-purple-500 focus:outline-none bg-purple-50/50 text-purple-950 uppercase">
+                </div>
+            </div>
+
+            <!-- Character Selection (5 Characters) -->
+            <div class="mb-5">
+                <label class="block font-bold text-slate-700 text-base mb-2">๓. เลือกตัวละครคู่ใจ (สะสมดาวเพื่อปลดล็อกตัวละครพิเศษ)</label>
+                <div id="character-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                    <!-- Populated dynamically by JS -->
+                </div>
+            </div>
+
+            <!-- Mode Selection for Student -->
+            <div class="mb-6">
+                <label class="block font-bold text-slate-700 text-base mb-2">๔. เลือกรูปแบบการฝึก</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button id="btn-mode-adventure" onclick="UI.selectStudentPlayMode('adventure')"
+                        class="p-3.5 rounded-2xl border-4 border-emerald-500 bg-emerald-50 text-left transition flex items-center gap-3">
+                        <span class="text-3xl">🗺️</span>
+                        <div>
+                            <div class="font-mali font-bold text-emerald-900 text-lg">ผจญภัย ๕ ด่าน 3D</div>
+                            <div class="text-xs text-emerald-700">เดินเก็บเหรียญ ตอบคำถาม แข่งกับเพื่อน</div>
+                        </div>
+                    </button>
+                    <button id="btn-mode-readaloud" onclick="UI.selectStudentPlayMode('readaloud')"
+                        class="p-3.5 rounded-2xl border-3 border-slate-300 bg-slate-50 text-left transition flex items-center gap-3">
+                        <span class="text-3xl">🎙️</span>
+                        <div>
+                            <div class="font-mali font-bold text-slate-800 text-lg">ฝึกอ่านออกเสียง</div>
+                            <div class="text-xs text-slate-600">อัดเสียงอ่านของหนู ฟังเทียบเสียงครู</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <button onclick="Game.joinAsStudent()" class="btn-kid btn-yellow w-full py-4 rounded-2xl font-mali text-2xl font-bold shadow-lg">
+                🎮 เริ่มออกเดินทาง!
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 3: 3D GAMEPLAY HUD (STUDENT)                                   -->
+    <!-- ===================================================================== -->
+    <div id="screen-hud" class="fixed inset-0 z-20 hidden pointer-events-none">
+        <!-- Top Left: Stage & Player Info -->
+        <div class="fixed top-3 left-3 flex flex-col gap-2 pointer-events-auto max-w-[75vw]">
+            <div class="bg-white/95 backdrop-blur border-3 border-blue-400 rounded-2xl px-3.5 py-2 shadow-lg flex items-center gap-3">
+                <button onclick="Game.confirmExitToMenu()" class="bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-2.5 py-1.5 rounded-xl text-sm">
+                    🏠 ออก
+                </button>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="hud-stage-badge" class="bg-blue-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">ด่านที่ ๑</span>
+                        <span id="hud-room-badge" class="bg-purple-100 text-purple-800 text-xs font-bold px-2 py-0.5 rounded-full">ห้อง RT101</span>
+                    </div>
+                    <div id="hud-stage-title" class="font-mali font-bold text-base md:text-lg text-slate-800 leading-tight mt-0.5">
+                        ป่ามหัศจรรย์นักอ่าน
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stars & Coins Counter -->
+            <div class="flex items-center gap-2">
+                <div class="bg-amber-100/95 border-3 border-amber-400 rounded-2xl px-3.5 py-1.5 shadow-md flex items-center gap-1.5">
+                    <span class="text-xl">⭐</span>
+                    <span id="hud-stars" class="font-mali font-bold text-xl text-amber-900">๐</span>
+                </div>
+                <div class="bg-yellow-50/95 border-3 border-yellow-500 rounded-2xl px-3.5 py-1.5 shadow-md flex items-center gap-1.5">
+                    <span class="text-xl">🪙</span>
+                    <span id="hud-coins" class="font-mali font-bold text-xl text-yellow-800">๐</span>
+                </div>
+                <div class="bg-emerald-50/95 border-3 border-emerald-400 rounded-2xl px-3.5 py-1.5 shadow-md flex items-center gap-1.5">
+                    <span class="text-sm font-bold text-emerald-800">ภารกิจ:</span>
+                    <span id="hud-progress" class="font-mali font-bold text-lg text-emerald-900">๐/๕</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Right (Below Audio/Fullscreen): Real-time Leaderboard Mini Card -->
+        <div class="fixed top-16 right-3 pointer-events-auto hidden sm:block w-56 bg-white/90 backdrop-blur border-3 border-indigo-300 rounded-2xl p-2.5 shadow-lg">
+            <div class="font-mali font-bold text-xs text-indigo-900 border-b border-indigo-100 pb-1 mb-1.5 flex justify-between">
+                <span>🏆 อันดับในห้องเรียน</span>
+                <span id="hud-player-count">๕ คน</span>
+            </div>
+            <div id="hud-leaderboard-list" class="space-y-1 text-xs">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+
+        <!-- Quick Stage Switcher & Read Aloud Shortcut (Bottom Left) -->
+        <div class="fixed bottom-4 left-3 pointer-events-auto flex flex-col gap-2">
+            <button onclick="ReadAloudModal.open()" class="btn-kid btn-pink px-4 py-2.5 rounded-2xl font-mali font-bold text-sm md:text-base flex items-center gap-2 shadow-lg">
+                <span>🎙️ ฝึกอ่านออกเสียง</span>
+            </button>
+            <div class="bg-white/90 border-2 border-slate-300 rounded-2xl p-1.5 flex gap-1 shadow-md">
+                <button onclick="Game.switchStage(1)" id="stage-btn-1" class="px-2.5 py-1 rounded-xl font-bold text-xs bg-emerald-500 text-white">ด่าน ๑</button>
+                <button onclick="Game.switchStage(2)" id="stage-btn-2" class="px-2.5 py-1 rounded-xl font-bold text-xs bg-slate-100 text-slate-700">ด่าน ๒</button>
+                <button onclick="Game.switchStage(3)" id="stage-btn-3" class="px-2.5 py-1 rounded-xl font-bold text-xs bg-slate-100 text-slate-700">ด่าน ๓</button>
+                <button onclick="Game.switchStage(4)" id="stage-btn-4" class="px-2.5 py-1 rounded-xl font-bold text-xs bg-slate-100 text-slate-700">ด่าน ๔</button>
+                <button onclick="Game.switchStage(5)" id="stage-btn-5" class="px-2.5 py-1 rounded-xl font-bold text-xs bg-slate-100 text-slate-700">ด่าน ๕</button>
+            </div>
+        </div>
+
+        <!-- Center Instruction Hint -->
+        <div id="hud-guide-banner" class="fixed bottom-24 left-1/2 -translate-x-1/2 pointer-events-none bg-slate-900/80 text-white px-4 py-1.5 rounded-full text-sm md:text-base font-semibold shadow-lg whitespace-nowrap">
+            👆 แตะบนพื้นสีเขียวหรือกดปุ่มลูกศร เพื่อเดินไปหาเสาภารกิจเรืองแสง!
+        </div>
+
+        <!-- Bottom Right: Touch D-Pad Controls for Kids -->
+        <div class="fixed bottom-4 right-4 pointer-events-auto select-none">
+            <div class="grid grid-cols-3 gap-1.5 w-36 h-36">
+                <div></div>
+                <button id="dpad-up" class="btn-kid bg-white/90 border-3 border-blue-400 rounded-2xl flex items-center justify-center text-2xl font-bold text-blue-700 active:bg-blue-100">▲</button>
+                <div></div>
+                <button id="dpad-left" class="btn-kid bg-white/90 border-3 border-blue-400 rounded-2xl flex items-center justify-center text-2xl font-bold text-blue-700 active:bg-blue-100">◀</button>
+                <button onclick="Game.triggerNearestMission()" title="เปิดภารกิจ" class="btn-kid btn-yellow rounded-2xl flex items-center justify-center text-xl font-bold">⭐</button>
+                <button id="dpad-right" class="btn-kid bg-white/90 border-3 border-blue-400 rounded-2xl flex items-center justify-center text-2xl font-bold text-blue-700 active:bg-blue-100">▶</button>
+                <div></div>
+                <button id="dpad-down" class="btn-kid bg-white/90 border-3 border-blue-400 rounded-2xl flex items-center justify-center text-2xl font-bold text-blue-700 active:bg-blue-100">▼</button>
+                <div></div>
+            </div>
+        </div>
+
+        <!-- Paused Overlay (When Teacher Pauses Game) -->
+        <div id="hud-paused-overlay" class="fixed inset-0 z-40 hidden bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto">
+            <div class="bg-white rounded-3xl border-4 border-amber-400 p-8 max-w-md text-center shadow-2xl">
+                <div class="text-6xl mb-3">⏸️</div>
+                <h3 class="font-mali text-3xl font-bold text-slate-800 mb-2">คุณครูหยุดเกมชั่วคราว</h3>
+                <p class="text-slate-600 text-lg">รอคุณครูกดเริ่มการแข่งขันต่อสักครู่นะจ๊ะ</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: QUESTION & INTERACTIVE MISSION POPUP                         -->
+    <!-- ===================================================================== -->
+    <div id="modal-question" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-5 bg-slate-900/65 backdrop-blur-sm overflow-y-auto">
+        <div class="max-w-2xl w-full bg-white rounded-[2rem] border-4 border-amber-400 shadow-2xl p-5 sm:p-7 animate-pop my-auto relative">
+            <!-- Header Row -->
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <span id="q-category-badge" class="bg-purple-100 text-purple-900 border-2 border-purple-300 font-bold px-3.5 py-1 rounded-full text-sm">
+                    ด่านที่ ๑ • ฝึกอ่านคำพื้นฐาน
+                </span>
+                <div class="flex items-center gap-2">
+                    <span id="q-stars-potential" class="bg-amber-100 text-amber-900 font-bold px-3 py-1 rounded-full text-sm">
+                        รางวัล: ⭐⭐⭐
+                    </span>
+                    <button onclick="QuizModal.close()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold w-9 h-9 rounded-full flex items-center justify-center">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Passage Box (For Stage 4 Reading Comprehension) -->
+            <div id="q-passage-box" class="hidden bg-amber-50 border-3 border-amber-300 rounded-2xl p-4 mb-4">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-amber-800 bg-amber-200 px-2.5 py-0.5 rounded-full">📖 อ่านเรื่องสั้นต่อไปนี้</span>
+                    <button id="btn-speak-passage" onclick="QuizModal.speakPassage()" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                        🔊 ฟังเสียงอ่านเรื่อง
+                    </button>
+                </div>
+                <p id="q-passage-text" class="text-xl sm:text-2xl font-bold text-slate-900 leading-relaxed mt-2">
+                    มานีตื่นแต่เช้า มานีช่วยแม่รดน้ำต้นไม้หน้าบ้าน
+                </p>
+            </div>
+
+            <!-- Question Prompt & Audio Helper -->
+            <div class="bg-sky-50 border-3 border-sky-200 rounded-2xl p-4 mb-4 text-center">
+                <div id="q-visual-emoji" class="text-5xl sm:text-6xl mb-2 hidden">🥭</div>
+                <h3 id="q-prompt-text" class="font-mali text-2xl sm:text-3xl font-bold text-slate-900 leading-snug">
+                    คำว่า “มะละกอ” ตรงกับภาพใด
+                </h3>
+                <!-- Audio Listen Button (Hidden in Strict RT Exam Mode for Reading Comprehension) -->
+                <div id="q-audio-controls" class="mt-3 flex justify-center gap-2">
+                    <button onclick="QuizModal.speakPrompt()" class="btn-kid btn-blue px-4 py-2 rounded-xl font-bold text-base flex items-center gap-2">
+                        <span>🔊 ฟังเสียงอ่าน</span>
+                    </button>
+                    <button onclick="QuizModal.showHint()" class="btn-kid bg-amber-100 hover:bg-amber-200 border-2 border-amber-400 text-amber-900 px-4 py-2 rounded-xl font-bold text-base flex items-center gap-1">
+                        <span>💡 ขอคำใบ้</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Friendly Hint Box -->
+            <div id="q-hint-box" class="hidden bg-yellow-100 border-2 border-yellow-400 rounded-2xl p-3 mb-4 text-center text-yellow-950 font-bold text-base sm:text-lg">
+                💡 คำใบ้: ลองสะกดทีละพยางค์นะจ๊ะ
+            </div>
+
+            <!-- Options Container (3 Big Choices) -->
+            <div id="q-options-grid" class="grid grid-cols-1 gap-3 mb-3">
+                <!-- Choices injected by JS -->
+            </div>
+
+            <!-- Feedback Banner (Correct / Try Again) -->
+            <div id="q-feedback-box" class="hidden rounded-2xl p-4 text-center mt-3">
+                <div id="q-feedback-title" class="font-mali text-2xl font-bold mb-1">เก่งมากเลย!</div>
+                <div id="q-feedback-desc" class="text-base font-semibold mb-3">คำอธิบายเฉลย</div>
+                <button id="q-next-btn" onclick="QuizModal.nextOrClose()" class="btn-kid btn-green px-8 py-3 rounded-2xl font-mali text-xl font-bold">
+                    ไปต่อเลย! ➡️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: READING ALOUD TRAINING SYSTEM (ระบบฝึกอ่านออกเสียง)          -->
+    <!-- ===================================================================== -->
+    <div id="modal-readaloud" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-5 bg-slate-900/70 backdrop-blur-sm overflow-y-auto">
+        <div class="max-w-2xl w-full bg-white rounded-[2rem] border-4 border-pink-400 shadow-2xl p-5 sm:p-7 animate-pop my-auto">
+            <div class="flex items-center justify-between mb-4">
+                <span class="bg-pink-100 text-pink-900 border-2 border-pink-300 font-bold px-3.5 py-1 rounded-full text-sm">
+                    🎙️ โหมดฝึกอ่านออกเสียง RT ป.๑
+                </span>
+                <button onclick="ReadAloudModal.close()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold w-9 h-9 rounded-full flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Item Counter & Type -->
+            <div class="flex justify-between items-center text-sm font-bold text-slate-500 mb-2">
+                <span id="ra-item-type">แบบฝึกอ่านคำพื้นฐาน</span>
+                <span id="ra-item-counter">ข้อที่ ๑ / ๓๐</span>
+            </div>
+
+            <!-- Big Thai Text Display -->
+            <div class="bg-gradient-to-b from-pink-50 to-purple-50 border-4 border-pink-300 rounded-3xl p-6 sm:p-8 text-center mb-5 shadow-inner">
+                <div id="ra-word-display" class="font-bold text-4xl sm:text-6xl text-slate-900 tracking-wide leading-relaxed">
+                    กระต่าย
+                </div>
+                <div id="ra-syllable-guide" class="text-pink-700 font-semibold text-lg mt-2">
+                    อ่านว่า: กฺระ - ต่าย
+                </div>
+            </div>
+
+            <!-- Audio Recording Controls (Privacy Safe: Local Blob Only) -->
+            <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 mb-4">
+                <div class="text-center text-xs text-slate-500 mb-3">
+                    🔒 เสียงบันทึกจะเก็บไว้ในเครื่องของนักเรียนเท่านั้น เพื่อฝึกฟังและให้คุณครูตรวจ
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button id="btn-ra-record" onclick="ReadAloudModal.toggleRecording()" class="btn-kid btn-pink py-3 px-4 rounded-2xl font-mali font-bold text-base flex items-center justify-center gap-2">
+                        <span>🎤 อัดเสียงอ่าน</span>
+                    </button>
+                    <button id="btn-ra-play-mine" onclick="ReadAloudModal.playMyRecording()" disabled
+                        class="btn-kid bg-slate-200 text-slate-400 border-2 border-slate-300 py-3 px-4 rounded-2xl font-mali font-bold text-base flex items-center justify-center gap-2">
+                        <span>▶️ ฟังเสียงของหนู</span>
+                    </button>
+                    <button onclick="ReadAloudModal.playSample()" class="btn-kid btn-blue py-3 px-4 rounded-2xl font-mali font-bold text-base flex items-center justify-center gap-2">
+                        <span>🔊 ฟังเสียงตัวอย่าง</span>
+                    </button>
+                </div>
+                <div id="ra-record-status" class="text-center text-sm font-bold text-pink-700 mt-2 hidden">
+                    🔴 กำลังบันทึกเสียง... อ่านออกเสียงดังๆ เลยนะ!
+                </div>
+            </div>
+
+            <!-- Fallback / Teacher Evaluation Bar (In case device has no mic or teacher checks in person) -->
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 mb-5">
+                <div class="font-bold text-amber-900 text-sm mb-2 text-center">
+                    👩‍🏫 สำหรับคุณครูประเมินการอ่านออกเสียง (หรืออ่านต่อหน้าคุณครู):
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="ReadAloudModal.scoreReading(3, 'ดีมาก')" class="btn-kid btn-green py-2 rounded-xl font-bold text-sm">
+                        🌟 ดีมาก (๓ ดาว)
+                    </button>
+                    <button onclick="ReadAloudModal.scoreReading(2, 'พอใช้')" class="btn-kid btn-yellow py-2 rounded-xl font-bold text-sm">
+                        👍 พอใช้ (๒ ดาว)
+                    </button>
+                    <button onclick="ReadAloudModal.scoreReading(1, 'ควรฝึกเพิ่ม')" class="btn-kid bg-orange-200 border-2 border-orange-400 text-orange-950 py-2 rounded-xl font-bold text-sm">
+                        💪 ฝึกเพิ่ม (๑ ดาว)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <div class="flex justify-between items-center">
+                <button onclick="ReadAloudModal.prevItem()" class="btn-kid bg-slate-200 hover:bg-slate-300 text-slate-800 px-5 py-2.5 rounded-xl font-bold">
+                    ⬅️ ข้อก่อนหน้า
+                </button>
+                <button onclick="ReadAloudModal.nextItem()" class="btn-kid btn-blue px-6 py-2.5 rounded-xl font-bold">
+                    ข้อถัดไป ➡️
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: STAGE CLEAR & VICTORY PODIUM                                 -->
+    <!-- ===================================================================== -->
+    <div id="modal-victory" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-900/75 backdrop-blur-sm overflow-y-auto">
+        <div class="max-w-xl w-full bg-gradient-to-b from-amber-50 to-white rounded-[2rem] border-4 border-yellow-400 shadow-2xl p-6 text-center animate-pop my-auto">
+            <div class="text-6xl mb-2 animate-bounce-slow">🏆</div>
+            <h2 id="vic-title" class="font-mali text-3xl sm:text-4xl font-bold text-amber-900 mb-1">
+                ยินดีด้วย! ผ่านด่านสำเร็จ!
+            </h2>
+            <p id="vic-subtitle" class="text-slate-600 font-semibold mb-4">
+                หนูได้รับเหรียญรางวัล “สุดยอดนักอ่าน RT”
+            </p>
+
+            <!-- Podium Top 3 -->
+            <div class="bg-white border-3 border-amber-300 rounded-2xl p-4 mb-5 shadow-inner">
+                <div class="font-mali font-bold text-amber-800 text-base mb-3">🎖️ แท่นรับรางวัลผู้ทำคะแนนสูงสุด</div>
+                <div id="vic-podium-list" class="grid grid-cols-3 gap-2 items-end pt-2">
+                    <!-- Top 3 injected here -->
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button id="btn-vic-next-stage" onclick="Game.advanceToNextStage()" class="btn-kid btn-green px-6 py-3.5 rounded-2xl font-mali text-xl font-bold">
+                    🚀 ไปด่านถัดไป!
+                </button>
+                <button onclick="UI.showHome()" class="btn-kid btn-blue px-6 py-3.5 rounded-2xl font-mali text-xl font-bold">
+                    🏠 กลับหน้าหลัก
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SCREEN 4: TEACHER DASHBOARD (ระบบควบคุมสำหรับคุณครู)                 -->
+    <!-- ===================================================================== -->
+    <div id="screen-teacher" class="fixed inset-0 z-40 hidden bg-slate-100 overflow-y-auto p-3 sm:p-6">
+        <div class="max-w-6xl mx-auto space-y-5 pb-12">
+            <!-- Top Header -->
+            <div class="bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-orange-100 text-orange-800 font-bold px-3 py-0.5 rounded-full text-xs">ระบบจัดการห้องเรียน</span>
+                        <span id="teacher-sync-badge" class="bg-emerald-100 text-emerald-800 font-bold px-3 py-0.5 rounded-full text-xs">
+                            🟢 โหมดห้องเรียนจำลองพร้อมใช้งานทันที
+                        </span>
+                    </div>
+                    <h1 class="font-mali text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
+                        👩‍🏫 แผงควบคุมคุณครู : พิชิต RT ป.๑
+                    </h1>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="TeacherPanel.exportCSV()" class="btn-kid btn-green px-4 py-2.5 rounded-xl font-bold text-sm flex items-center gap-1.5">
+                        📥 ดาวน์โหลดผลคะแนน (CSV)
+                    </button>
+                    <button onclick="UI.showHome()" class="btn-kid bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2.5 rounded-xl font-bold text-sm">
+                        🏠 กลับหน้าหลัก
+                    </button>
+                </div>
+            </div>
+
+            <!-- Room & Game Settings Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <!-- Left: Room Control -->
+                <div class="bg-white rounded-3xl border-2 border-slate-200 p-5 shadow-sm space-y-4">
+                    <h2 class="font-mali text-xl font-bold text-slate-800 border-b pb-2">๑. ตั้งค่าห้องแข่งขัน</h2>
+
+                    <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-3.5 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-bold text-indigo-700">รหัสห้องเรียนให้นักเรียนกรอก:</div>
+                            <div id="teacher-room-code" class="font-mali text-3xl font-bold text-indigo-950 tracking-wider">RT101</div>
+                        </div>
+                        <button onclick="TeacherPanel.generateNewRoom()" class="btn-kid btn-blue px-3 py-2 rounded-xl text-xs font-bold">
+                            🔄 สุ่มรหัสใหม่
+                        </button>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">เลือกด่านแข่งขัน</label>
+                        <select id="teacher-select-stage" onchange="TeacherPanel.updateSettings()" class="w-full p-2.5 rounded-xl border-2 border-slate-300 font-bold text-slate-800">
+                            <option value="0">เล่นต่อเนื่องทั้ง ๕ ด่าน (แนะนำ)</option>
+                            <option value="1">ด่านที่ ๑ : ป่ามหัศจรรย์นักอ่าน (อ่านคำพื้นฐาน)</option>
+                            <option value="2">ด่านที่ ๒ : ตลาดจับคู่คำกับภาพ</option>
+                            <option value="3">ด่านที่ ๓ : สะพานต่อประโยค</option>
+                            <option value="4">ด่านที่ ๔ : หมู่บ้านนิทานหรรษา (อ่านเรื่องสั้น)</option>
+                            <option value="5">ด่านที่ ๕ : ปราสาทพิชิต RT (ทบทวนผสม)</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1">จำนวนคำถาม</label>
+                            <select id="teacher-select-count" onchange="TeacherPanel.updateSettings()" class="w-full p-2.5 rounded-xl border-2 border-slate-300 font-bold text-slate-800">
+                                <option value="10">๑๐ ข้อ</option>
+                                <option value="20" selected>๒๐ ข้อ</option>
+                                <option value="30">๓๐ ข้อ</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1">รูปแบบการฝึก/สอบ</label>
+                            <select id="teacher-select-mode" onchange="TeacherPanel.updateSettings()" class="w-full p-2.5 rounded-xl border-2 border-slate-300 font-bold text-slate-800">
+                                <option value="practice">โหมดฝึกฝน (มีเสียงช่วย)</option>
+                                <option value="exam">จำลองสอบ RT (ปิดเสียงช่วยอ่านเรื่อง)</option>
+                                <option value="readaloud">โหมดฝึกอ่านออกเสียง</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Game Flow Buttons -->
+                    <div class="pt-2 grid grid-cols-3 gap-2">
+                        <button onclick="TeacherPanel.startGame()" class="btn-kid btn-green py-2.5 rounded-xl font-bold text-sm">
+                            ▶️ เริ่มแข่ง
+                        </button>
+                        <button onclick="TeacherPanel.togglePause()" id="btn-teacher-pause" class="btn-kid btn-yellow py-2.5 rounded-xl font-bold text-sm">
+                            ⏸️ หยุดชั่วคราว
+                        </button>
+                        <button onclick="TeacherPanel.endGame()" class="btn-kid btn-pink py-2.5 rounded-xl font-bold text-sm">
+                            🏁 จบเกม
+                        </button>
+                    </div>
+
+                    <button onclick="TeacherPanel.previewAsStudent()" class="w-full btn-kid btn-blue py-2.5 rounded-xl font-bold text-sm mt-2">
+                        🎮 ทดลองเข้าเล่นในฐานะนักเรียน
+                    </button>
+                </div>
+
+                <!-- Middle & Right: Real-time Scoreboard (Separated Reading Aloud vs Reading Comprehension) -->
+                <div class="lg:col-span-2 bg-white rounded-3xl border-2 border-slate-200 p-5 shadow-sm flex flex-col">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3 mb-3">
+                        <div>
+                            <h2 class="font-mali text-xl font-bold text-slate-800">๒. ตารางคะแนนนักเรียนแบบ Real-time</h2>
+                            <p class="text-xs text-slate-500">แยกคะแนนด้านการอ่านรู้เรื่อง และด้านการอ่านออกเสียง เพื่อใช้วางแผนพัฒนารายบุคคล</p>
+                        </div>
+                        <button onclick="TeacherPanel.simulateBotActivity()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold px-3 py-1.5 rounded-xl text-xs">
+                            ⚡ จำลองนักเรียนตอบคำถามเพิ่ม
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto flex-1">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 text-xs sm:text-sm border-b-2 border-slate-200">
+                                    <th class="p-2.5 rounded-tl-xl">อันดับ</th>
+                                    <th class="p-2.5">ชื่อนักเรียน</th>
+                                    <th class="p-2.5">ด่านปัจจุบัน</th>
+                                    <th class="p-2.5 text-center">อ่านรู้เรื่อง (ดาว)</th>
+                                    <th class="p-2.5 text-center">อ่านออกเสียง (ดาว)</th>
+                                    <th class="p-2.5 text-center rounded-tr-xl">รวมดาว</th>
+                                </tr>
+                            </thead>
+                            <tbody id="teacher-scoreboard-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Rows populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Row: Wrong Answers Analysis & Optional Firebase Multiplayer Setup -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <!-- Frequent Mistakes Analysis -->
+                <div class="bg-white rounded-3xl border-2 border-slate-200 p-5 shadow-sm">
+                    <h2 class="font-mali text-lg font-bold text-rose-800 mb-2">
+                        📊 รายการคำถามที่นักเรียนตอบผิดบ่อย (สำหรับคุณครูทบทวน)
+                    </h2>
+                    <div id="teacher-mistakes-list" class="space-y-2 max-h-56 overflow-y-auto text-sm">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Optional Firebase Realtime Database Configuration -->
+                <div class="bg-white rounded-3xl border-2 border-slate-200 p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="font-mali text-lg font-bold text-slate-800">
+                            🌐 เชื่อมต่อระบบเล่นหลายคนข้ามเครื่อง (Firebase - ทางเลือก)
+                        </h2>
+                        <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">ไม่ต้องตั้งค่าก็เล่นได้</span>
+                    </div>
+                    <p class="text-xs text-slate-600 mb-2">
+                        หากต้องการให้นักเรียน ๒–๔๐ คนเล่นพร้อมกันจากคนละเครื่อง ให้นำค่า <b>Firebase Config (JSON)</b> มาวางด้านล่างแล้วกดเชื่อมต่อ:
+                    </p>
+                    <textarea id="firebase-config-input" rows="3" placeholder='{"apiKey": "...", "databaseURL": "https://your-project.firebaseio.com", "projectId": "..."}'
+                        class="w-full text-xs font-mono p-2.5 rounded-xl border-2 border-slate-300 bg-slate-50 mb-2"></textarea>
+                    <div class="flex items-center gap-2">
+                        <button onclick="MultiplayerSync.connectFirebaseFromInput()" class="btn-kid btn-blue px-4 py-2 rounded-xl font-bold text-xs">
+                            🔗 เชื่อมต่อ Firebase
+                        </button>
+                        <span id="firebase-status-text" class="text-xs font-bold text-slate-500">
+                            สถานะ: ใช้งานโหมดห้องเรียนจำลองในเครื่อง (Local/AI)
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+    <!-- ===================================================================== -->
+    <script>
+    /**
+     * =========================================================================
+     * 1. THAI NUMERALS & HELPER UTILITIES
+     * =========================================================================
+     */
+    const THAI_DIGITS = ['๐', '๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙'];
+    function toThaiNum(val) {
+        return String(val).replace(/[0-9]/g, d => THAI_DIGITS[parseInt(d, 10)]);
+    }
+
+    function showToast(msg, duration = 2600) {
+        const banner = document.getElementById('toast-banner');
+        const content = document.getElementById('toast-content');
+        content.textContent = msg;
+        banner.classList.remove('hidden');
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(() => {
+            banner.classList.add('hidden');
+        }, duration);
+    }
+
+    function toggleFullScreen() {
+        try {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {
+                    showToast('เบราว์เซอร์ไม่รองรับโหมดเต็มหน้าจออัตโนมัติ');
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        } catch (e) {
+            console.warn('Fullscreen error:', e);
+        }
+    }
+
+    /**
+     * =========================================================================
+     * 2. AUDIO ENGINE (WEB AUDIO API SYNTH + THAI WEB SPEECH TTS)
+     * =========================================================================
+     */
+    const AudioEngine = {
+        ctx: null,
+        muted: false,
+        init() {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        },
+        toggleMute() {
+            this.muted = !this.muted;
+            document.getElementById('btn-toggle-sound').textContent = this.muted ? '🔇' : '🔊';
+            if (this.muted && window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+            }
+            showToast(this.muted ? 'ปิดเสียงแล้ว 🔇' : 'เปิดเสียงแล้ว 🔊', 1500);
+        },
+        playCoin() {
+            if (this.muted) return;
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(987.77, now); // B5
+            osc.frequency.setValueAtTime(1318.51, now + 0.08); // E6
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.35);
+        },
+        playCorrect() {
+            if (this.muted) return;
+            this.init();
+            if (!this.ctx) return;
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+            notes.forEach((freq, i) => {
+                const now = this.ctx.currentTime + i * 0.09;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            });
+        },
+        playGentleWrong() {
+            if (this.muted) return;
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(330, now);
+            osc.frequency.linearRampToValueAtTime(260, now + 0.25);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        },
+        playVictoryFanfare() {
+            if (this.muted) return;
+            this.init();
+            if (!this.ctx) return;
+            const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+            const times = [0, 0.12, 0.24, 0.36, 0.54, 0.68];
+            notes.forEach((freq, idx) => {
+                const now = this.ctx.currentTime + times[idx];
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            });
+        },
+        speakThai(text, rate = 0.88) {
+            if (this.muted || !('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(text);
+                utter.lang = 'th-TH';
+                utter.rate = rate;
+                utter.pitch = 1.1;
+                window.speechSynthesis.speak(utter);
+            } catch (e) {
+                console.warn('TTS unavailable:', e);
+            }
+        }
+    };
+
+    /**
+     * =========================================================================
+     * 3. COMPLETE 100-ITEM GRADE 1 RT QUESTION BANK (คลังคำถาม RT ป.๑ ครบ ๑๐๐ ข้อ)
+     * =========================================================================
+     * Divided into 5 Categories:
+     * - Cat 1 (30 items): ป่ามหัศจรรย์นักอ่าน (Basic Vocabulary & Phonics)
+     * - Cat 2 (20 items): ตลาดจับคู่คำกับภาพ (Word-Picture Matching)
+     * - Cat 3 (20 items): สะพานต่อประโยค (Sentence Ordering & Completion)
+     * - Cat 4 (20 items): หมู่บ้านนิทานหรรษา (Short Passage Comprehension)
+     * - Cat 5 (10 items): ปราสาทพิชิต RT (Mixed Mastery Review)
+     */
+    const QUESTION_BANK = [
+        // --- CATEGORY 1: ด่านที่ ๑ ป่ามหัศจรรย์นักอ่าน (๓๐ ข้อ) ---
+        { id: 1, stage: 1, cat: 'คำไม่มีตัวสะกด', speakText: 'กา', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['กา', 'ขา', 'ตา'], answer: 0, hint: 'พยัญชนะ ก ประสมสระ อา อ่านว่า กา', explain: 'คำว่า “กา” สะกดว่า ก - อา - กา ไม่มีตัวสะกด' },
+        { id: 2, stage: 1, cat: 'คำควบกล้ำ', speakText: 'ปลา', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['ปา', 'ปลา', 'ปู'], answer: 1, hint: 'มีพยัญชนะต้น ๒ ตัว คือ ป กับ ล ควบกัน', explain: 'คำว่า “ปลา” เป็นคำควบกล้ำ ป-ล-อา-ปลา' },
+        { id: 3, stage: 1, cat: 'สระเสียงยาว', speakText: 'ปู', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['ปู', 'ดู', 'งู'], answer: 0, hint: 'พยัญชนะ ป ประสมสระ อู', explain: 'คำว่า “ปู” สะกดว่า ป - อู - ปู' },
+        { id: 4, stage: 1, cat: 'สระเสียงยาว', speakText: 'มือ', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['ถือ', 'มือ', 'คือ'], answer: 1, hint: 'อวัยวะใช้หยิบจับสิ่งของ ม - อือ - มือ', explain: 'คำว่า “มือ” ประสมสระ อือ มีตัว อ เคียง' },
+        { id: 5, stage: 1, cat: 'สระประสม', speakText: 'เสือ', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['เสื่อ', 'เสื้อ', 'เสือ'], answer: 2, hint: 'สัตว์ป่าลายพาดกลอน ไม่มีรูปวรรณยุกต์', explain: 'คำว่า “เสือ” สะกดว่า ส - เอือ - เสือ' },
+        { id: 6, stage: 1, cat: 'คำมีวรรณยุกต์', speakText: 'บ้าน', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['บาน', 'บ้าน', 'ป้าน'], answer: 1, hint: 'ที่อยู่อาศัย มีไม้โท (้)', explain: 'คำว่า “บ้าน” สะกดว่า บ - อา - น - บาน - ไม้โท - บ้าน' },
+        { id: 7, stage: 1, cat: 'ตัวสะกดตรงมาตรา', speakText: 'นก', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['นก', 'มด', 'กบ'], answer: 0, hint: 'สัตว์มีปีกบินได้ แม่กก สะกด', explain: 'คำว่า “นก” สะกดด้วย ก ไก่ (มาตราแม่กก)' },
+        { id: 8, stage: 1, cat: 'ตัวสะกดตรงมาตรา', speakText: 'มด', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['มัด', 'มด', 'หมด'], answer: 1, hint: 'แมลงตัวเล็กๆ สระโอะลดรูป แม่กดสะกด', explain: 'คำว่า “มด” สะกดว่า ม - โอะ - ด - มด' },
+        { id: 9, stage: 1, cat: 'คำควบกล้ำ', speakText: 'กล้วย', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['ก้วย', 'กล้วย', 'ช่วย'], answer: 1, hint: 'ผลไม้สีเหลือง มี ก ล ควบกล้ำ', explain: 'คำว่า “กล้วย” มีพยัญชนะควบกล้ำ กล' },
+        { id: 10, stage: 1, cat: 'คำมีวรรณยุกต์', speakText: 'ข้าว', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['ขาว', 'ข่าว', 'ข้าว'], answer: 2, hint: 'อาหารหลักของคนไทย ใช้ไม้โท', explain: 'คำว่า “ข้าว” สะกดว่า ข - อา - ว - ขาว - ไม้โท - ข้าว' },
+        { id: 11, stage: 1, cat: 'อักษรนำ', speakText: 'ขนม', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['ขนม', 'ขม', 'พนม'], answer: 0, hint: 'ของหวานแสนอร่อย อ่านออกเสียง ขะ-หนม', explain: '“ขนม” เป็นคำอักษรนำ อ่านออกเสียง ๒ พยางค์' },
+        { id: 12, stage: 1, cat: 'อักษรนำ', speakText: 'ตลาด', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['ฉลาด', 'ตลาด', 'ประหลาด'], answer: 1, hint: 'สถานที่ซื้อขายของ อ่านออกเสียง ตะ-หลาด', explain: '“ตลาด” เป็นอักษรนำ ต นำ ล' },
+        { id: 13, stage: 1, cat: 'อักษรนำ', speakText: 'หนังสือ', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['หนังสือ', 'หนังเสือ', 'หาซื้อ'], answer: 0, hint: 'สิ่งที่ใช้อ่านเรียนหนังสือ ขึ้นต้นด้วย ห นำ น', explain: '“หนังสือ” มี ห นำ น (หน-อับ-ง-หนัง)' },
+        { id: 14, stage: 1, cat: 'ตัวสะกดไม่ตรงมาตรา', speakText: 'เมฆ', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['เมก', 'เมฆ', 'เลข'], answer: 1, hint: 'ก้อนสีขาวลอยอยู่บนท้องฟ้า สะกดด้วย ฆ ระฆัง', explain: '“เมฆ” สะกดด้วย ฆ อยู่ในมาตราแม่กก' },
+        { id: 15, stage: 1, cat: 'ตัวสะกดไม่ตรงมาตรา', speakText: 'รถ', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['รด', 'รถ', 'รต'], answer: 1, hint: 'ยานพาหนะวิ่งบนถนน สะกดด้วย ถ ถุง', explain: '“รถ” สะกดด้วย ถ อยู่ในมาตราแม่กด' },
+        { id: 16, stage: 1, cat: 'สระเสียงสั้น', speakText: 'กะปิ', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['กะปิ', 'กาปิ', 'กะปี'], answer: 0, hint: 'ประสมสระอะ และสระอิ เสียงสั้นทั้งคู่', explain: '“กะปิ” ใช้สระอะ และสระอิ' },
+        { id: 17, stage: 1, cat: 'สระเสียงสั้น', speakText: 'มะลิ', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['มะลี', 'มาลิ', 'มะลิ'], answer: 2, hint: 'ดอกไม้สีขาวกลิ่นหอม ใช้สระอะและสระอิ', explain: '“มะลิ” สะกดว่า ม-อะ-มะ ล-อิ-ลิ' },
+        { id: 18, stage: 1, cat: 'ตัวสะกดตรงมาตรา', speakText: 'ช้าง', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['ชาง', 'ช่าง', 'ช้าง'], answer: 2, hint: 'สัตว์ตัวใหญ่มีงวงยาว ใช้ไม้โท', explain: '“ช้าง” สะกดว่า ช-อา-ง-ชาง-ไม้โท-ช้าง' },
+        { id: 19, stage: 1, cat: 'คำควบกล้ำ', speakText: 'พริก', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['พิก', 'พริก', 'พลิก'], answer: 1, hint: 'ผักรสเผ็ด ใช้ พ ร ควบกล้ำ', explain: '“พริก” มี พ ร ควบกล้ำ สะกดด้วย ก' },
+        { id: 20, stage: 1, cat: 'อักษรนำ', speakText: 'หมวก', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['หมวก', 'มาก', 'พวก'], answer: 0, hint: 'ของใช้สวมศีรษะ มี ห นำ ม', explain: '“หมวก” มี ห นำ ม ประสมสระอัว' },
+        { id: 21, stage: 1, cat: 'อักษรนำ', speakText: 'หญ้า', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['ย่า', 'หญ้า', 'หน้า'], answer: 1, hint: 'พืชสีเขียวขึ้นตามพื้นดิน มี ห นำ ย', explain: '“หญ้า” มี ห นำ ย ใช้ไม้โท' },
+        { id: 22, stage: 1, cat: 'ตัวสะกดไม่ตรงมาตรา', speakText: 'สุนัข', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['สุนัก', 'สุนัข', 'สุนัค'], answer: 1, hint: 'สัตว์เลี้ยงแสนซื่อสัตย์ สะกดด้วย ข ไข่', explain: '“สุนัข” สะกดด้วย ข อยู่ในมาตราแม่กก' },
+        { id: 23, stage: 1, cat: 'ตัวสะกดไม่ตรงมาตรา', speakText: 'อาหาร', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['อาหาน', 'อาหาร', 'อาหาญ'], answer: 1, hint: 'สิ่งที่เรารับประทาน สะกดด้วย ร เรือ', explain: '“อาหาร” สะกดด้วย ร อยู่ในมาตราแม่กน' },
+        { id: 24, stage: 1, cat: 'คำควบกล้ำ', speakText: 'แปรง', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['แปลง', 'แปรง', 'แพง'], answer: 1, hint: 'ใช้แปรงฟัน ใช้ ป ร ควบกล้ำ', explain: '“แปรง” สะกดว่า ป-ร-แอ-ง-แปรง' },
+        { id: 25, stage: 1, cat: 'สระเปลี่ยนรูป', speakText: 'เป็ด', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['เป็ด', 'เปิด', 'เผ็ด'], answer: 0, hint: 'สัตว์ปีกร้องก้าบๆ สระเอะเปลี่ยนรูปเป็นไม้ไต่คู้', explain: '“เป็ด” สะกดว่า ป-เอะ-ด-เป็ด' },
+        { id: 26, stage: 1, cat: 'สระเปลี่ยนรูป', speakText: 'วัด', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['วาด', 'วัด', 'หวัด'], answer: 1, hint: 'สถานที่ทำบุญ สระอะเปลี่ยนรูปเป็นไม้หันอากาศ', explain: '“วัด” สะกดว่า ว-อะ-ด-วัด' },
+        { id: 27, stage: 1, cat: 'คำมีวรรณยุกต์', speakText: 'เก้าอี้', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['เกาอี', 'เก้าอี้', 'เก่าอี่'], answer: 1, hint: 'ของใช้สำหรับนั่ง มีไม้โททั้ง ๒ พยางค์', explain: '“เก้าอี้” ใช้รูปวรรณยุกต์โททั้งสองคำ' },
+        { id: 28, stage: 1, cat: 'อักษรนำ', speakText: 'อร่อย', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['อร่อย', 'อ่อย', 'ลอย'], answer: 0, hint: 'รสชาติดีมาก มี อ นำ ย ในพยางค์หลัง', explain: '“อร่อย” อ่านว่า อะ-หร่อย (อ นำ ย)' },
+        { id: 29, stage: 1, cat: 'ตัวสะกดตรงมาตรา', speakText: 'โรงเรียน', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['โรงเรือน', 'โรงเรียน', 'โรงแรม'], answer: 1, hint: 'สถานที่ที่นักเรียนมาเรียนหนังสือ', explain: '“โรงเรียน” สะกดว่า ร-โอ-ง-โรง ร-เอีย-น-เรียน' },
+        { id: 30, stage: 1, cat: 'คำไม่มีตัวสะกด', speakText: 'แม่น้ำ', prompt: 'ฟังเสียงแล้วเลือกคำที่ถูกต้อง', options: ['แม่น้ำ', 'แม้น้ำ', 'แม่น้า'], answer: 0, hint: 'สายน้ำขนาดใหญ่ คำว่าแม่ใช้ไม้เอก คำว่าน้ำใช้ไม้โท', explain: '“แม่น้ำ” สะกดถูกต้องคือ แม่ (ไม้เอก) น้ำ (ไม้โท)' },
+
+        // --- CATEGORY 2: ด่านที่ ๒ ตลาดจับคู่คำกับภาพ (๒๐ ข้อ) ---
+        { id: 31, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'มะละกอ', prompt: 'คำว่า “มะละกอ” ตรงกับภาพใด', options: ['🍌 กล้วย', '🥭 มะละกอ', '🍉 แตงโม'], answer: 1, hint: 'ผลไม้ผลยาว เนื้อสีส้ม ใช้ทำส้มตำได้', explain: '🥭 คือภาพของ มะละกอ' },
+        { id: 32, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'แตงโม', prompt: 'คำว่า “แตงโม” ตรงกับภาพใด', options: ['🍉 แตงโม', '🍍 สับปะรด', '🍊 ส้ม'], answer: 0, hint: 'ผลไม้เปลือกเขียว เนื้อในสีแดงฉ่ำน้ำ', explain: '🍉 คือภาพของ แตงโม' },
+        { id: 33, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'กระต่าย', prompt: 'ดูภาพ 🐰 แล้วเลือกคำศัพท์ที่ตรงกับภาพ', options: ['กระรอก', 'กระต่าย', 'กระแต'], answer: 1, visual: '🐰', hint: 'สัตว์หูยาว ชอบกินแคร์รอต', explain: 'ภาพ 🐰 คือ “กระต่าย”' },
+        { id: 34, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'ดินสอ', prompt: 'ดูภาพ ✏️ แล้วเลือกคำศัพท์ที่ตรงกับภาพ', options: ['ปากกา', 'ยางลบ', 'ดินสอ'], answer: 2, visual: '✏️', hint: 'อุปกรณ์การเรียนใช้เขียนหนังสือ ลบออกได้', explain: 'ภาพ ✏️ คือ “ดินสอ”' },
+        { id: 35, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'ร่ม', prompt: 'คำว่า “ร่ม” ตรงกับภาพใด', options: ['☂️ ร่ม', '🧢 หมวก', '👟 รองเท้า'], answer: 0, hint: 'ของใช้กางกันแดดและกันฝน', explain: '☂️ คือภาพของ ร่ม' },
+        { id: 36, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'นาฬิกา', prompt: 'ดูภาพ ⏰ แล้วเลือกคำศัพท์ที่ตรงกับภาพ', options: ['โทรศัพท์', 'นาฬิกา', 'โทรทัศน์'], answer: 1, visual: '⏰', hint: 'ใช้ดูเวลา บอกชั่วโมงและนาที', explain: 'ภาพ ⏰ คือ “นาฬิกา”' },
+        { id: 37, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'สับปะรด', prompt: 'คำว่า “สับปะรด” ตรงกับภาพใด', options: ['🍎 แอปเปิล', '🍇 องุ่น', '🍍 สับปะรด'], answer: 2, hint: 'ผลไม้มีตารอบผล รสเปรี้ยวอมหวาน', explain: '🍍 คือภาพของ สับปะรด' },
+        { id: 38, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'ผีเสื้อ', prompt: 'ดูภาพ 🦋 แล้วเลือกคำศัพท์ที่ตรงกับภาพ', options: ['ผึ้ง', 'ผีเสื้อ', 'แมลงปอ'], answer: 1, visual: '🦋', hint: 'แมลงปีกสวยงาม ชอบตอมดอกไม้', explain: 'ภาพ 🦋 คือ “ผีเสื้อ”' },
+        { id: 39, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'กรรไกร', prompt: 'คำว่า “กรรไกร” ตรงกับภาพใด', options: ['✂️ กรรไกร', '📏 ไม้บรรทัด', '🖌️ พู่กัน'], answer: 0, hint: 'ของใช้สำหรับตัดกระดาษ', explain: '✂️ คือภาพของ กรรไกร' },
+        { id: 40, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'เต่า', prompt: 'ดูภาพ 🐢 แล้วเลือกคำศัพท์ที่ตรงกับภาพ', options: ['ปู', 'กบ', 'เต่า'], answer: 2, visual: '🐢', hint: 'สัตว์สี่ขา มีกระดองแข็ง เดินช้า', explain: 'ภาพ 🐢 คือ “เต่า”' },
+        { id: 41, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'องุ่น', prompt: 'คำว่า “องุ่น” ตรงกับภาพใด', options: ['🍓 สตรอว์เบอร์รี', '🍇 องุ่น', '🍒 เชอร์รี'], answer: 1, hint: 'ผลไม้ลูกกลมเล็ก ออกเป็นพวงสีม่วงหรือเขียว', explain: '🍇 คือภาพของ องุ่น' },
+        { id: 42, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'ช้อนส้อม', prompt: 'ดูภาพ 🍴 แล้วเลือกคำศัพท์ที่ตรงกับภาพ', options: ['ช้อนส้อม', 'ตะเกียบ', 'จานชาม'], answer: 0, visual: '🍴', hint: 'อุปกรณ์ใช้ตักอาหารรับประทาน', explain: 'ภาพ 🍴 คือ “ช้อนส้อม”' },
+        { id: 43, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'จักรยาน', prompt: 'คำว่า “จักรยาน” ตรงกับภาพใด', options: ['🚗 รถยนต์', '🚲 จักรยาน', '🚌 รถโดยสาร'], answer: 1, hint: 'รถสองล้อ ใช้เท้าปั่น', explain: '🚲 คือภาพของ จักรยาน' },
+        { id: 44, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'ข้าวโพด', prompt: 'ดูภาพ 🌽 แล้วเลือกคำศัพท์ที่ตรงกับภาพ', options: ['แคร์รอต', 'ฟักทอง', 'ข้าวโพด'], answer: 2, visual: '🌽', hint: 'ฝักสีเหลือง มีเมล็ดเรียงเป็นแถว', explain: 'ภาพ 🌽 คือ “ข้าวโพด”' },
+        { id: 45, stage: 2, cat: 'เลือกคำตรงสถานการณ์', speakText: 'ฝนตกหนัก น้องก้อยควรหยิบสิ่งใด', prompt: 'ฝนตกหนัก น้องก้อยควรหยิบสิ่งใดก่อนออกจากบ้าน', options: ['☂️ ร่ม', '👓 แว่นกันแดด', '🪁 ว่าว'], answer: 0, hint: 'สิ่งของที่ช่วยป้องกันไม่ให้เปียกฝน', explain: 'เมื่อฝนตกต้องกาง “ร่ม” เพื่อกันฝน' },
+        { id: 46, stage: 2, cat: 'เลือกคำตรงสถานการณ์', speakText: 'ก่อนกินข้าว เราควรทำสิ่งใด', prompt: 'ก่อนรับประทานอาหาร เราควรทำความสะอาดมือด้วยสิ่งใด', options: ['🧼 สบู่', '🖍️ สีเทียน', '⚽ ลูกบอล'], answer: 0, hint: 'ของใช้ฟอกมือให้สะอาดปราศจากเชื้อโรค', explain: 'ล้างมือด้วย “สบู่” และน้ำสะอาดก่อนกินข้าว' },
+        { id: 47, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'ดวงอาทิตย์', prompt: 'ดูภาพ ☀️ แล้วเลือกคำศัพท์ที่ตรงกับภาพ', options: ['ดวงจันทร์', 'ดวงอาทิตย์', 'ก้อนเมฆ'], answer: 1, visual: '☀️', hint: 'ให้แสงสว่างและความร้อนในเวลากลางวัน', explain: 'ภาพ ☀️ คือ “ดวงอาทิตย์”' },
+        { id: 48, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'กระเป๋า', prompt: 'คำว่า “กระเป๋า” ตรงกับภาพใด', options: ['🎒 กระเป๋า', '📚 หนังสือ', '👟 รองเท้า'], answer: 0, hint: 'ใช้ใส่หนังสือและอุปกรณ์การเรียนสะพายไปโรงเรียน', explain: '🎒 คือภาพของ กระเป๋า' },
+        { id: 49, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'กบ', prompt: 'ดูภาพ 🐸 แล้วเลือกคำศัพท์ที่ตรงกับภาพ', options: ['อึ่งอ่าง', 'คางคก', 'กบ'], answer: 2, visual: '🐸', hint: 'สัตว์สะเทินน้ำสะเทินบก ตัวสีเขียว ร้องอ๊บๆ', explain: 'ภาพ 🐸 คือ “กบ”' },
+        { id: 50, stage: 2, cat: 'จับคู่คำกับภาพ', speakText: 'ไข่ดาว', prompt: 'คำว่า “ไข่ดาว” ตรงกับภาพใด', options: ['🍳 ไข่ดาว', '🍞 ขนมปัง', '🍚 ข้าวสวย'], answer: 0, hint: 'อาหารทำจากไข่ทอดในกระทะ มีไข่ขาวล้อมไข่แดง', explain: '🍳 คือภาพของ ไข่ดาว' },
+
+        // --- CATEGORY 3: ด่านที่ ๓ สะพานต่อประโยค (๒๐ ข้อ) ---
+        { id: 51, stage: 3, cat: 'เรียงคำเป็นประโยค', speakText: 'เรียงคำต่อไปนี้ให้เป็นประโยค ข้าว กิน แมว', prompt: 'เรียงคำต่อไปนี้ให้เป็นประโยค: “ข้าว / กิน / แมว”', options: ['แมวกินข้าว', 'ข้าวกินแมว', 'กินแมวข้าว'], answer: 0, hint: 'ใคร + ทำอะไร + กรรม (สัตว์เลี้ยงกินอาหาร)', explain: 'เรียงได้ถูกต้องคือ “แมวกินข้าว”' },
+        { id: 52, stage: 3, cat: 'เรียงคำเป็นประโยค', speakText: 'เรียงคำต่อไปนี้ให้เป็นประโยค โรงเรียน ไป ฉัน', prompt: 'เรียงคำต่อไปนี้ให้เป็นประโยค: “โรงเรียน / ไป / ฉัน”', options: ['โรงเรียนไปฉัน', 'ไปฉันโรงเรียน', 'ฉันไปโรงเรียน'], answer: 2, hint: 'ขึ้นต้นด้วยคำว่า “ฉัน”', explain: 'เรียงได้ถูกต้องคือ “ฉันไปโรงเรียน”' },
+        { id: 53, stage: 3, cat: 'เรียงคำเป็นประโยค', speakText: 'เรียงคำต่อไปนี้ให้เป็นประโยค น้ำ ดื่ม น้อง', prompt: 'เรียงคำต่อไปนี้ให้เป็นประโยค: “น้ำ / ดื่ม / น้อง”', options: ['น้ำดื่มน้อง', 'น้องดื่มน้ำ', 'ดื่มน้ำน้อง'], answer: 1, hint: 'ขึ้นต้นด้วยคำว่า “น้อง”', explain: 'เรียงได้ถูกต้องคือ “น้องดื่มน้ำ”' },
+        { id: 54, stage: 3, cat: 'เรียงคำเป็นประโยค', speakText: 'เรียงคำต่อไปนี้ให้เป็นประโยค หนังสือ อ่าน พ่อ', prompt: 'เรียงคำต่อไปนี้ให้เป็นประโยค: “หนังสือ / อ่าน / พ่อ”', options: ['พ่ออ่านหนังสือ', 'หนังสืออ่านพ่อ', 'อ่านพ่อหนังสือ'], answer: 0, hint: 'ใครทำกริยาอ่าน', explain: 'เรียงได้ถูกต้องคือ “พ่ออ่านหนังสือ”' },
+        { id: 55, stage: 3, cat: 'เรียงคำเป็นประโยค', speakText: 'เรียงคำต่อไปนี้ให้เป็นประโยค ดอกไม้ รดน้ำ แม่', prompt: 'เรียงคำต่อไปนี้ให้เป็นประโยค: “ดอกไม้ / รดน้ำ / แม่”', options: ['ดอกไม้รดน้ำแม่', 'รดน้ำแม่ดอกไม้', 'แม่รดน้ำดอกไม้'], answer: 2, hint: 'ขึ้นต้นด้วยคำว่า “แม่”', explain: 'เรียงได้ถูกต้องคือ “แม่รดน้ำดอกไม้”' },
+        { id: 56, stage: 3, cat: 'เติมคำในช่องว่าง', speakText: 'ปลาว่ายอยู่ใน...', prompt: 'เติมคำลงในช่องว่าง: “ปลาว่ายอยู่ใน.........”', options: ['น้ำ', 'ฟ้า', 'ดิน'], answer: 0, hint: 'ที่อยู่อาศัยของปลา', explain: 'ปลาอาศัยและว่ายอยู่ใน “น้ำ”' },
+        { id: 57, stage: 3, cat: 'เติมคำในช่องว่าง', speakText: 'นกบินอยู่บน...', prompt: 'เติมคำลงในช่องว่าง: “นกบินอยู่บน.........”', options: ['ใต้ดิน', 'ท้องฟ้า', 'ในน้ำ'], answer: 1, hint: 'ที่สูงมีก้อนเมฆลอยอยู่', explain: 'นกใช้ปีกบินอยู่บน “ท้องฟ้า”' },
+        { id: 58, stage: 3, cat: 'เติมคำในช่องว่าง', speakText: 'นักเรียน...หนังสือทุกวัน', prompt: 'เติมคำลงในช่องว่าง: “นักเรียน.........หนังสือทุกวัน”', options: ['อ่าน', 'กิน', 'นอน'], answer: 0, hint: 'กริยาที่ทำกับหนังสือ', explain: 'นักเรียน “อ่าน” หนังสือทุกวัน' },
+        { id: 59, stage: 3, cat: 'เติมคำในช่องว่าง', speakText: 'คุณครูสอนหนังสือที่...', prompt: 'เติมคำลงในช่องว่าง: “คุณครูสอนหนังสือที่.........”', options: ['ตลาด', 'โรงเรียน', 'โรงพยาบาล'], answer: 1, hint: 'สถานที่เรียนของนักเรียน', explain: 'คุณครูสอนหนังสือที่ “โรงเรียน”' },
+        { id: 60, stage: 3, cat: 'เติมคำในช่องว่าง', speakText: 'ช้างมี...ยาว', prompt: 'เติมคำลงในช่องว่าง: “ช้างมี.........ยาว”', options: ['ปีก', 'งวง', 'ครีบ'], answer: 1, hint: 'อวัยวะส่วนจมูกที่ยื่นยาวของช้าง', explain: 'ช้างมี “งวง” ยาวใช้หยิบจับอาหาร' },
+        { id: 61, stage: 3, cat: 'อ่านประโยคเลือกภาพ', speakText: 'เด็กผู้หญิงกำลังอ่านหนังสือ', prompt: 'ประโยค “เด็กผู้หญิงกำลังอ่านหนังสือ” ตรงกับภาพใด', options: ['👧📖', '👦⚽', '👧🛌'], answer: 0, hint: 'มองหาภาพเด็กผู้หญิงถือหนังสือ', explain: '👧📖 คือภาพเด็กผู้หญิงกำลังอ่านหนังสือ' },
+        { id: 62, stage: 3, cat: 'อ่านประโยคเลือกภาพ', speakText: 'เด็กผู้ชายกำลังเตะฟุตบอล', prompt: 'ประโยค “เด็กผู้ชายกำลังเตะฟุตบอล” ตรงกับภาพใด', options: ['👦🎨', '👦⚽', '👦🚲'], answer: 1, hint: 'มองหาภาพเด็กผู้ชายกับลูกบอล', explain: '👦⚽ คือภาพเด็กผู้ชายกำลังเตะฟุตบอล' },
+        { id: 63, stage: 3, cat: 'เลือกประโยคตรงภาพ', speakText: 'ดูภาพแล้วเลือกประโยคที่ถูกต้อง', prompt: 'ดูภาพ 🐒🍌 แล้วเลือกประโยคที่ตรงกับภาพ', options: ['ลิงกินกล้วย', 'แมวกินปลา', 'หมาแทะกระดูก'], answer: 0, visual: '🐒🍌', hint: 'ในภาพมีสัตว์อะไรและผลไม้อะไร', explain: 'ภาพ 🐒🍌 ตรงกับประโยค “ลิงกินกล้วย”' },
+        { id: 64, stage: 3, cat: 'เลือกประโยคตรงภาพ', speakText: 'ดูภาพแล้วเลือกประโยคที่ถูกต้อง', prompt: 'ดูภาพ 👧🪥 แล้วเลือกประโยคที่ตรงกับภาพ', options: ['น้องหวีผม', 'น้องแปรงฟัน', 'น้องล้างหน้า'], answer: 1, visual: '👧🪥', hint: 'อุปกรณ์ในภาพคือแปรงสีฟัน', explain: 'ภาพ 👧🪥 ตรงกับประโยค “น้องแปรงฟัน”' },
+        { id: 65, stage: 3, cat: 'เรียงคำเป็นประโยค', speakText: 'เรียงคำต่อไปนี้ให้เป็นประโยค จาน ล้าง พี่', prompt: 'เรียงคำต่อไปนี้ให้เป็นประโยค: “จาน / ล้าง / พี่”', options: ['จานล้างพี่', 'พี่ล้างจาน', 'ล้างพี่จาน'], answer: 1, hint: 'ขึ้นต้นด้วยคำว่า “พี่”', explain: 'เรียงได้ถูกต้องคือ “พี่ล้างจาน”' },
+        { id: 66, stage: 3, cat: 'เรียงคำเป็นประโยค', speakText: 'เรียงคำต่อไปนี้ให้เป็นประโยค ฟุตบอล เล่น เพื่อน', prompt: 'เรียงคำต่อไปนี้ให้เป็นประโยค: “ฟุตบอล / เล่น / เพื่อน”', options: ['เพื่อนเล่นฟุตบอล', 'ฟุตบอลเล่นเพื่อน', 'เล่นเพื่อนฟุตบอล'], answer: 0, hint: 'ขึ้นต้นด้วยคำว่า “เพื่อน”', explain: 'เรียงได้ถูกต้องคือ “เพื่อนเล่นฟุตบอล”' },
+        { id: 67, stage: 3, cat: 'เติมคำในช่องว่าง', speakText: 'คุณหมอรักษาคนไข้ที่...', prompt: 'เติมคำลงในช่องว่าง: “คุณหมอรักษาคนไข้ที่.........”', options: ['สถานีตำรวจ', 'โรงพยาบาล', 'สนามเด็กเล่น'], answer: 1, hint: 'สถานที่เวลาเราไม่สบายแล้วไปหาหมอ', explain: 'คุณหมอรักษาคนไข้ที่ “โรงพยาบาล”' },
+        { id: 68, stage: 3, cat: 'เติมคำในช่องว่าง', speakText: 'ดวงจันทร์ส่องแสงในเวลา...', prompt: 'เติมคำลงในช่องว่าง: “ดวงจันทร์ส่องแสงในเวลา.........”', options: ['กลางวัน', 'กลางคืน', 'ตอนเที่ยง'], answer: 1, hint: 'เวลาที่ท้องฟ้ามืดและมีดวงดาว', explain: 'ดวงจันทร์ส่องแสงในเวลา “กลางคืน”' },
+        { id: 69, stage: 3, cat: 'อ่านประโยคเลือกภาพ', speakText: 'ลุงปลูกต้นไม้ในสวน', prompt: 'ประโยค “ลุงปลูกต้นไม้ในสวน” ตรงกับภาพใด', options: ['👨‍🌾🌱', '👨‍🍳🍳', '👨‍🚒🚒'], answer: 0, hint: 'มองหาภาพต้นไม้', explain: '👨‍🌾🌱 คือภาพคนกำลังปลูกต้นไม้' },
+        { id: 70, stage: 3, cat: 'เรียงคำเป็นประโยค', speakText: 'เรียงคำต่อไปนี้ให้เป็นประโยค นม ดื่ม ลูกแมว', prompt: 'เรียงคำต่อไปนี้ให้เป็นประโยค: “นม / ดื่ม / ลูกแมว”', options: ['นมดื่มลูกแมว', 'ลูกแมวดื่มนม', 'ดื่มลูกแมวนม'], answer: 1, hint: 'ขึ้นต้นด้วยคำว่า “ลูกแมว”', explain: 'เรียงได้ถูกต้องคือ “ลูกแมวดื่มนม”' },
+
+        // --- CATEGORY 4: ด่านที่ ๔ หมู่บ้านนิทานหรรษา (๒๐ ข้อ - บทอ่านสั้น) ---
+        { id: 71, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'มานีตื่นแต่เช้า มานีช่วยแม่รดน้ำต้นไม้หน้าบ้าน ต้นไม้มีดอกสีแดงสวยงาม', prompt: '๑. ใครช่วยแม่รดน้ำต้นไม้', options: ['ก. มานี', 'ข. มานะ', 'ค. ปิติ'], answer: 0, hint: 'อ่านประโยคที่สองในเรื่อง', explain: 'ในเรื่องบอกว่า “มานีช่วยแม่รดน้ำต้นไม้หน้าบ้าน”' },
+        { id: 72, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'มานีตื่นแต่เช้า มานีช่วยแม่รดน้ำต้นไม้หน้าบ้าน ต้นไม้มีดอกสีแดงสวยงาม', prompt: '๒. มานีรดน้ำต้นไม้ที่ไหน', options: ['ก. หลังบ้าน', 'ข. หน้าบ้าน', 'ค. ในโรงเรียน'], answer: 1, hint: 'ดูคำต่อท้ายคำว่า ต้นไม้', explain: 'มานีรดน้ำต้นไม้ “หน้าบ้าน”' },
+        { id: 73, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'มานีตื่นแต่เช้า มานีช่วยแม่รดน้ำต้นไม้หน้าบ้าน ต้นไม้มีดอกสีแดงสวยงาม', prompt: '๓. ดอกไม้มีสีอะไร', options: ['ก. สีเหลือง', 'ข. สีขาว', 'ค. สีแดง'], answer: 2, hint: 'อ่านประโยคสุดท้ายของเรื่อง', explain: 'ในเรื่องบอกว่า “ต้นไม้มีดอกสีแดงสวยงาม”' },
+
+        { id: 74, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'น้องภูมีลูกแมวสีขาวชื่อเจ้าปุย เจ้าปุยชอบกินปลาทูและชอบวิ่งเล่นลูกบอล', prompt: '๑. ลูกแมวของน้องภูมีสีอะไร', options: ['ก. สีดำ', 'ข. สีขาว', 'ค. สีส้ม'], answer: 1, hint: 'อ่านประโยคแรก', explain: 'น้องภูมีลูกแมว “สีขาว”' },
+        { id: 75, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'น้องภูมีลูกแมวสีขาวชื่อเจ้าปุย เจ้าปุยชอบกินปลาทูและชอบวิ่งเล่นลูกบอล', prompt: '๒. ลูกแมวของน้องภูชื่อว่าอะไร', options: ['ก. เจ้าปุย', 'ข. เจ้าด่าง', 'ค. เจ้าตูบ'], answer: 0, hint: 'ดูคำว่า ชื่อ...', explain: 'ลูกแมวชื่อ “เจ้าปุย”' },
+        { id: 76, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'น้องภูมีลูกแมวสีขาวชื่อเจ้าปุย เจ้าปุยชอบกินปลาทูและชอบวิ่งเล่นลูกบอล', prompt: '๓. เจ้าปุยชอบกินอะไร', options: ['ก. กล้วย', 'ข. ปลาทู', 'ค. แคร์รอต'], answer: 1, hint: 'อ่านประโยคที่สอง', explain: 'เจ้าปุยชอบกิน “ปลาทู”' },
+
+        { id: 77, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'วันหยุดคุณพ่อพาใบบัวไปเที่ยวสวนสัตว์ ใบบัวเห็นช้างตัวใหญ่และยีราฟคอยาว', prompt: '๑. ใครพาใบบัวไปเที่ยวสวนสัตว์', options: ['ก. คุณแม่', 'ข. คุณตา', 'ค. คุณพ่อ'], answer: 2, hint: 'อ่านประโยคแรก', explain: '“คุณพ่อ” พาใบบัวไปเที่ยวสวนสัตว์' },
+        { id: 78, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'วันหยุดคุณพ่อพาใบบัวไปเที่ยวสวนสัตว์ ใบบัวเห็นช้างตัวใหญ่และยีราฟคอยาว', prompt: '๒. ใบบัวเห็นสัตว์อะไรบ้าง', options: ['ก. ช้างและยีราฟ', 'ข. เสือและสิงโต', 'ค. ลิงและนก'], answer: 0, hint: 'อ่านประโยคที่สอง', explain: 'ใบบัวเห็น “ช้างตัวใหญ่และยีราฟคอยาว”' },
+
+        { id: 79, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'ต้นกล้าตั้งใจเรียนหนังสือ ทุกเย็นต้นกล้าทำการบ้านเสร็จแล้วจึงออกไปปั่นจักรยาน', prompt: '๑. ต้นกล้าทำสิ่งใดก่อนออกไปปั่นจักรยาน', options: ['ก. ดูโทรทัศน์', 'ข. ทำการบ้าน', 'ค. นอนหลับ'], answer: 1, hint: 'อ่านประโยคที่สอง', explain: 'ต้นกล้า “ทำการบ้านเสร็จ” แล้วจึงออกไปปั่นจักรยาน' },
+        { id: 80, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'ต้นกล้าตั้งใจเรียนหนังสือ ทุกเย็นต้นกล้าทำการบ้านเสร็จแล้วจึงออกไปปั่นจักรยาน', prompt: '๒. ต้นกล้ามีนิสัยอย่างไร', options: ['ก. ขี้เกียจ', 'ข. มีความรับผิดชอบ', 'ค. ชอบแกล้งเพื่อน'], answer: 1, hint: 'ตั้งใจเรียนและทำการบ้านเสร็จก่อนเล่น', explain: 'ต้นกล้าเป็นเด็กตั้งใจเรียนและมี “ความรับผิดชอบ”' },
+
+        { id: 81, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'ในสวนของคุณยายมีต้นมะม่วงและต้นชมพู่ คุณยายเก็บมะม่วงสุกสีเหลืองมาให้หลานกิน', prompt: '๑. ในสวนของคุณยายมีต้นอะไรบ้าง', options: ['ก. มะม่วงและชมพู่', 'ข. กล้วยและส้ม', 'ค. เงาะและทุเรียน'], answer: 0, hint: 'อ่านประโยคแรก', explain: 'ในสวนมี “ต้นมะม่วงและต้นชมพู่”' },
+        { id: 82, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'ในสวนของคุณยายมีต้นมะม่วงและต้นชมพู่ คุณยายเก็บมะม่วงสุกสีเหลืองมาให้หลานกิน', prompt: '๒. มะม่วงสุกมีสีอะไร', options: ['ก. สีเขียว', 'ข. สีเหลือง', 'ค. สีม่วง'], answer: 1, hint: 'อ่านประโยคที่สอง', explain: 'มะม่วงสุกมี “สีเหลือง”' },
+
+        { id: 83, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'ฝนตกลงมาอย่างหนัก กบตัวน้อยกระโดดเล่นน้ำอย่างสนุกสนานอยู่ในบึงบัว', prompt: '๑. กบตัวน้อยอยู่ที่ไหน', options: ['ก. ในบึงบัว', 'ข. บนต้นไม้', 'ค. ในบ้าน'], answer: 0, hint: 'ดูท้ายประโยค', explain: 'กบตัวน้อยอยู่ใน “บึงบัว”' },
+        { id: 84, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'ฝนตกลงมาอย่างหนัก กบตัวน้อยกระโดดเล่นน้ำอย่างสนุกสนานอยู่ในบึงบัว', prompt: '๒. กบตัวน้อยรู้สึกอย่างไร', options: ['ก. เสียใจ', 'ข. สนุกสนาน', 'ค. โกรธ'], answer: 1, hint: 'กบกระโดดเล่นน้ำอย่าง...', explain: 'กบตัวน้อยรู้สึก “สนุกสนาน”' },
+
+        { id: 85, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'น้ำใสเก็บกระเป๋าดินสอตกอยู่ที่สนามเด็กเล่น น้ำใสนำไปส่งคืนให้คุณครู', prompt: '๑. น้ำใสเก็บอะไรได้', options: ['ก. กระเป๋าสตางค์', 'ข. กระเป๋าดินสอ', 'ค. กล่องข้าว'], answer: 1, hint: 'อ่านประโยคแรก', explain: 'น้ำใสเก็บ “กระเป๋าดินสอ” ได้' },
+        { id: 86, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'น้ำใสเก็บกระเป๋าดินสอตกอยู่ที่สนามเด็กเล่น น้ำใสนำไปส่งคืนให้คุณครู', prompt: '๒. น้ำใสเป็นเด็กอย่างไร', options: ['ก. ซื่อสัตย์', 'ข. ใจร้อน', 'ค. ขี้อาย'], answer: 0, hint: 'เก็บของได้แล้วนำไปคืนเจ้าของผ่านคุณครู', explain: 'การเก็บของได้แล้วส่งคืนแสดงถึงความ “ซื่อสัตย์”' },
+
+        { id: 87, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'ตอนเช้าแม่ไก่พาลูกเจี๊ยบออกเดินคุ้ยเขี่ยหาหนอนกินในสวนหลังบ้าน', prompt: '๑. แม่ไก่พาลูกเจี๊ยบไปหาอะไรกิน', options: ['ก. ปลา', 'ข. หนอน', 'ค. ใบไม้'], answer: 1, hint: 'อ่านช่วงกลางประโยค', explain: 'แม่ไก่พาลูกเจี๊ยบคุ้ยเขี่ยหา “หนอน” กิน' },
+        { id: 88, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'ตอนเช้าแม่ไก่พาลูกเจี๊ยบออกเดินคุ้ยเขี่ยหาหนอนกินในสวนหลังบ้าน', prompt: '๒. เหตุการณ์นี้เกิดขึ้นในเวลาใด', options: ['ก. ตอนเช้า', 'ข. ตอนเที่ยง', 'ค. ตอนค่ำ'], answer: 0, hint: 'ดูคำเริ่มต้นของเรื่อง', explain: 'เหตุการณ์เกิดขึ้นใน “ตอนเช้า”' },
+
+        { id: 89, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'ปิติชอบดื่มนมจืดทุกวัน ทำให้ปิติมีร่างกายแข็งแรงและตัวสูงขึ้น', prompt: '๑. ปิติชอบดื่มอะไรทุกวัน', options: ['ก. น้ำอัดลม', 'ข. นมจืด', 'ค. น้ำหวาน'], answer: 1, hint: 'อ่านช่วงต้นประโยค', explain: 'ปิติชอบดื่ม “นมจืด” ทุกวัน' },
+        { id: 90, stage: 4, cat: 'อ่านเรื่องสั้นตอบคำถาม', passage: 'ปิติชอบดื่มนมจืดทุกวัน ทำให้ปิติมีร่างกายแข็งแรงและตัวสูงขึ้น', prompt: '๒. ผลจากการดื่มนมทำให้ปิติเป็นอย่างไร', options: ['ก. ปวดฟัน', 'ข. อ่อนเพลีย', 'ค. ร่างกายแข็งแรง'], answer: 2, hint: 'อ่านช่วงท้ายประโยค', explain: 'ทำให้ปิติมี “ร่างกายแข็งแรง” และตัวสูงขึ้น' },
+
+        // --- CATEGORY 5: ด่านที่ ๕ ปราสาทพิชิต RT (๑๐ ข้อ - ทบทวนผสม) ---
+        { id: 91, stage: 5, cat: 'ทบทวนคำศัพท์', speakText: 'กระรอก', prompt: 'คำใดสะกดถูกต้อง', options: ['กะรอก', 'กระรอก', 'กรารอก'], answer: 1, hint: 'มีคำว่า กระ นำหน้าคำว่า รอก', explain: 'สะกดถูกต้องคือ “กระรอก”' },
+        { id: 92, stage: 5, cat: 'ทบทวนจับคู่ภาพ', speakText: 'ผึ้ง', prompt: 'ดูภาพ 🐝 แล้วเลือกคำศัพท์ที่ถูกต้อง', options: ['ผึ้ง', 'ผีเสื้อ', 'มด'], answer: 0, visual: '🐝', hint: 'แมลงตัวเล็กทำน้ำหวาน', explain: 'ภาพ 🐝 คือ “ผึ้ง”' },
+        { id: 93, stage: 5, cat: 'ทบทวนเรียงประโยค', speakText: 'เรียงคำให้เป็นประโยค จดหมาย เขียน ย่า', prompt: 'เรียงคำให้เป็นประโยค: “จดหมาย / เขียน / ย่า”', options: ['จดหมายเขียนย่า', 'ย่าเขียนจดหมาย', 'เขียนย่าจดหมาย'], answer: 1, hint: 'ขึ้นต้นด้วยคำว่า “ย่า”', explain: 'เรียงได้ถูกต้องคือ “ย่าเขียนจดหมาย”' },
+        { id: 94, stage: 5, cat: 'ทบทวนเติมคำ', speakText: 'เราใช้...ในการฟังเสียง', prompt: 'เติมคำในช่องว่าง: “เราใช้.........ในการฟังเสียง”', options: ['ตา', 'หู', 'จมูก'], answer: 1, hint: 'อวัยวะที่อยู่ด้านข้างศีรษะทั้งสองข้าง', explain: 'เราใช้ “หู” ในการฟังเสียง' },
+        { id: 95, stage: 5, cat: 'ทบทวนอักษรนำ', speakText: 'จมูก', prompt: 'คำว่า “จมูก” อ่านออกเสียงอย่างไร', options: ['จะ-หมูก', 'จะ-มูก', 'จม-อูก'], answer: 0, hint: 'เป็นคำอักษรนำ จ นำ ม ออกเสียงเหมือนมี ห นำ', explain: '“จมูก” อ่านว่า จะ-หมูก' },
+        { id: 96, stage: 5, cat: 'ทบทวนเรื่องสั้น', passage: 'ใบเตยช่วยแม่ล้างผักในครัว แม่ชมใบเตยว่าเป็นเด็กดีมีน้ำใจ', prompt: 'ใบเตยช่วยแม่ทำอะไร', options: ['ก. กวาดบ้าน', 'ข. ล้างผัก', 'ค. ถูพื้น'], answer: 1, hint: 'อ่านประโยคแรก', explain: 'ใบเตยช่วยแม่ “ล้างผัก” ในครัว' },
+        { id: 97, stage: 5, cat: 'ทบทวนเรื่องสั้น', passage: 'ใบเตยช่วยแม่ล้างผักในครัว แม่ชมใบเตยว่าเป็นเด็กดีมีน้ำใจ', prompt: 'แม่ชมใบเตยว่าอย่างไร', options: ['ก. เรียนเก่ง', 'ข. เด็กดีมีน้ำใจ', 'ค. วิ่งเร็ว'], answer: 1, hint: 'อ่านประโยคที่สอง', explain: 'แม่ชมใบเตยว่าเป็น “เด็กดีมีน้ำใจ”' },
+        { id: 98, stage: 5, cat: 'ทบทวนคำควบกล้ำ', speakText: 'ครอบครัว', prompt: 'คำว่า “ครอบครัว” มีพยัญชนะควบกล้ำในพยางค์ใด', options: ['พยางค์แรกเท่านั้น', 'พยางค์หลังเท่านั้น', 'ทั้งสองพยางค์'], answer: 2, hint: 'คร-อ-บ ครอบ และ คร-อัว ครัว', explain: 'ทั้ง “ครอบ” และ “ครัว” มี คร ควบกล้ำทั้งคู่' },
+        { id: 99, stage: 5, cat: 'ทบทวนความหมาย', speakText: 'กตัญญู', prompt: 'การเชื่อฟังและช่วยเหลืองานคุณพ่อคุณแม่ ตรงกับข้อใด', options: ['ความกตัญญู', 'ความเกียจคร้าน', 'ความประมาท'], answer: 0, hint: 'คุณธรรมที่ดีของลูกต่อพ่อแม่', explain: 'การตอบแทนพระคุณและเชื่อฟังพ่อแม่คือ “ความกตัญญู”' },
+        { id: 100, stage: 5, cat: 'พิชิตปราสาท RT', passage: 'เด็กดีหมั่นฝึกอ่านเขียนทุกวัน ย่อมอ่านคล่องเขียนเก่งและสอบผ่านฉลุย', prompt: 'ทำอย่างไรจึงจะอ่านคล่องและเขียนเก่ง', options: ['ก. เล่นเกมทั้งวัน', 'ข. หมั่นฝึกอ่านเขียนทุกวัน', 'ค. นอนตื่นสาย'], answer: 1, hint: 'อ่านช่วงต้นของประโยค', explain: '“หมั่นฝึกอ่านเขียนทุกวัน” ทำให้เก่งภาษาไทย!' }
+    ];
+
+    // Subset for Reading Aloud Mode (30 High-frequency Grade 1 Words & Short Sentences)
+    const READ_ALOUD_ITEMS = [
+        { word: 'กา', guide: 'ก - อา - กา (คำไม่มีตัวสะกด)', type: 'คำพื้นฐาน ๑' },
+        { word: 'ปลา', guide: 'ป - ล - อา - ปลา (คำควบกล้ำ)', type: 'คำพื้นฐาน ๒' },
+        { word: 'ปู', guide: 'ป - อู - ปู (สระเสียงยาว)', type: 'คำพื้นฐาน ๓' },
+        { word: 'มือ', guide: 'ม - อือ - มือ (สระอือมี อ เคียง)', type: 'คำพื้นฐาน ๔' },
+        { word: 'เสือ', guide: 'ส - เอือ - เสือ (สระเอือ)', type: 'คำพื้นฐาน ๕' },
+        { word: 'บ้าน', guide: 'บ - อา - น - บาน - ไม้โท - บ้าน', type: 'คำมีวรรณยุกต์ ๖' },
+        { word: 'นก', guide: 'น - โอะ - ก - นก (ตัวสะกดแม่กก)', type: 'ตัวสะกดตรงมาตรา ๗' },
+        { word: 'มด', guide: 'ม - โอะ - ด - มด (ตัวสะกดแม่กด)', type: 'ตัวสะกดตรงมาตรา ๘' },
+        { word: 'กล้วย', guide: 'ก - ล - อัว - ย - กลวย - ไม้โท - กล้วย', type: 'คำควบกล้ำ ๙' },
+        { word: 'ข้าว', guide: 'ข - อา - ว - ขาว - ไม้โท - ข้าว', type: 'คำมีวรรณยุกต์ ๑๐' },
+        { word: 'ขนม', guide: 'ขะ - หนม (อักษรนำ)', type: 'คำอักษรนำ ๑๑' },
+        { word: 'ตลาด', guide: 'ตะ - หลาด (อักษรนำ)', type: 'คำอักษรนำ ๑๒' },
+        { word: 'หนังสือ', guide: 'หฺนัง - สือ (ห นำ น)', type: 'คำอักษรนำ ๑๓' },
+        { word: 'กระต่าย', guide: 'กฺระ - ต่าย', type: 'คำสองพยางค์ ๑๔' },
+        { word: 'มะละกอ', guide: 'มะ - ละ - กอ', type: 'สระเสียงสั้น ๑๕' },
+        { word: 'แตงโม', guide: 'แตง - โม', type: 'คำประสม ๑๖' },
+        { word: 'โรงเรียน', guide: 'โรง - เรียน', type: 'คำพื้นฐาน ๑๗' },
+        { word: 'ดอกไม้', guide: 'ดอก - ไม้', type: 'คำพื้นฐาน ๑๘' },
+        { word: 'ผีเสื้อ', guide: 'ผี - เสื้อ', type: 'คำพื้นฐาน ๑๙' },
+        { word: 'ช้าง', guide: 'ช - อา - ง - ชาง - ไม้โท - ช้าง', type: 'คำพื้นฐาน ๒๐' },
+        { word: 'เมฆ', guide: 'ม - เอ - ฆ - เมฆ (แม่กกไม่ตรงมาตรา)', type: 'ตัวสะกดไม่ตรงมาตรา ๒๑' },
+        { word: 'สุนัข', guide: 'สุ - นัก (ข สะกดแม่กก)', type: 'ตัวสะกดไม่ตรงมาตรา ๒๒' },
+        { word: 'อาหาร', guide: 'อา - หาน (ร สะกดแม่กน)', type: 'ตัวสะกดไม่ตรงมาตรา ๒๓' },
+        { word: 'แมวกินข้าว', guide: 'แมว - กิน - ข้าว', type: 'ประโยคสั้น ๒๔' },
+        { word: 'ฉันไปโรงเรียน', guide: 'ฉัน - ไป - โรง - เรียน', type: 'ประโยคสั้น ๒๕' },
+        { word: 'น้องดื่มนมจืด', guide: 'น้อง - ดื่ม - นม - จืด', type: 'ประโยคสั้น ๒๖' },
+        { word: 'แม่รดน้ำต้นไม้', guide: 'แม่ - รด - น้ำ - ต้น - ไม้', type: 'ประโยคสั้น ๒๗' },
+        { word: 'พ่ออ่านหนังสือ', guide: 'พ่อ - อ่าน - หฺนัง - สือ', type: 'ประโยคสั้น ๒๘' },
+        { word: 'เด็กดีมีน้ำใจ', guide: 'เด็ก - ดี - มี - น้ำ - ใจ', type: 'ประโยคสั้น ๒๙' },
+        { word: 'มานีช่วยแม่รดน้ำต้นไม้หน้าบ้าน', guide: 'มา - นี - ช่วย - แม่ - รด - น้ำ - ต้น - ไม้ - หน้า - บ้าน', type: 'ข้อความสั้น ๓๐' }
+    ];
+
+    /**
+     * =========================================================================
+     * 4. CHARACTER DEFINITIONS & STAGE THEMES
+     * =========================================================================
+     */
+    const CHARACTERS = [
+        { id: 'rabbit', name: 'กระต่ายน้อย', emoji: '🐰', color: 0xffffff, earColor: 0xf472b6, unlockStars: 0 },
+        { id: 'bear', name: 'หมีสีน้ำตาล', emoji: '🐻', color: 0xb45309, earColor: 0xfde68a, unlockStars: 0 },
+        { id: 'cat', name: 'แมวเหมียว', emoji: '🐱', color: 0xfbbf24, earColor: 0xfef3c7, unlockStars: 0 },
+        { id: 'dog', name: 'สุนัขแสนรู้', emoji: '🐶', color: 0xd97706, earColor: 0x78350f, unlockStars: 5 },
+        { id: 'explorer', name: 'นักผจญภัย', emoji: '🧒', color: 0x3b82f6, earColor: 0xfde047, unlockStars: 10 }
+    ];
+
+    const STAGES = {
+        1: {
+            num: 1,
+            title: 'ป่ามหัศจรรย์นักอ่าน',
+            subtitle: 'ฝึกอ่านคำพื้นฐานและคำควบกล้ำ',
+            skyColor: 0x7dd3fc,
+            fogColor: 0xbae6fd,
+            groundColor: 0x4ade80,
+            pathColor: 0xfef08a
+        },
+        2: {
+            num: 2,
+            title: 'ตลาดจับคู่คำกับภาพ',
+            subtitle: 'ตลาดผลไม้และของใช้แสนสนุก',
+            skyColor: 0xfde68a,
+            fogColor: 0xfef3c7,
+            groundColor: 0xfdba74,
+            pathColor: 0xffffff
+        },
+        3: {
+            num: 3,
+            title: 'สะพานต่อประโยค',
+            subtitle: 'ต่อแผ่นสะพานสายรุ้งข้ามแม่น้ำ',
+            skyColor: 0xc4b5fd,
+            fogColor: 0xddd6fe,
+            groundColor: 0x38bdf8, // River water base
+            pathColor: 0xf472b6
+        },
+        4: {
+            num: 4,
+            title: 'หมู่บ้านนิทานหรรษา',
+            subtitle: 'อ่านเรื่องสั้นและตอบคำถาม',
+            skyColor: 0xa7f3d0,
+            fogColor: 0xd1fae5,
+            groundColor: 0x86efac,
+            pathColor: 0xfde047
+        },
+        5: {
+            num: 5,
+            title: 'ปราสาทพิชิต RT',
+            subtitle: 'ภารกิจรวมพลังสู่เหรียญสุดยอดนักอ่าน',
+            skyColor: 0xfbcfe8,
+            fogColor: 0xfce7f3,
+            groundColor: 0xfef08a,
+            pathColor: 0xf59e0b
+        }
+    };
+
+    /**
+     * =========================================================================
+     * 5. GLOBAL STATE & MULTIPLAYER / TEACHER SYNC ENGINE
+     * =========================================================================
+     */
+    const State = {
+        role: 'home', // 'home', 'student', 'teacher'
+        roomCode: 'RT101',
+        nickname: 'น้องต้นกล้า',
+        charId: 'rabbit',
+        playMode: 'adventure', // 'adventure', 'readaloud'
+        teacherSettings: {
+            stage: 0, // 0 = all 5 stages
+            questionCount: 20,
+            mode: 'practice', // 'practice', 'exam', 'readaloud'
+            started: true,
+            paused: false
+        },
+        currentStage: 1,
+        totalSavedStars: parseInt(localStorage.getItem('rt_total_stars') || '0', 10),
+        sessionStars: 0, // Reading Comprehension stars
+        sessionReadAloudStars: 0, // Reading Aloud stars
+        sessionCoins: 0,
+        stageMissionsCompleted: 0,
+        stageMissionsTotal: 5,
+        usedQuestionIds: new Set(),
+        mistakeLog: {}, // { questionId: { prompt, cat, count } }
+        players: [], // Real player + AI classmates + Firebase remote players
+        firebaseDb: null,
+        firebaseConnected: false
+    };
+
+    // Initialize realistic AI classmates for immediate classroom competition
+    function initClassroomPlayers() {
+        const aiList = [
+            { id: 'ai_1', name: 'น้องใบเฟิร์น', charId: 'cat', stage: 1, compStars: 6, raStars: 3, coins: 40, x: -3, z: -4, targetX: -2, targetZ: -6, isAI: true },
+            { id: 'ai_2', name: 'น้องภูผา', charId: 'bear', stage: 1, compStars: 5, raStars: 2, coins: 30, x: 3.5, z: -5, targetX: 4, targetZ: -8, isAI: true },
+            { id: 'ai_3', name: 'น้องน้ำใส', charId: 'rabbit', stage: 1, compStars: 8, raStars: 3, coins: 50, x: -2.5, z: -10, targetX: -3, targetZ: -12, isAI: true },
+            { id: 'ai_4', name: 'น้องปิติ', charId: 'dog', stage: 1, compStars: 3, raStars: 2, coins: 20, x: 2.5, z: -12, targetX: 2, targetZ: -14, isAI: true }
+        ];
+        const me = {
+            id: 'me',
+            name: State.nickname,
+            charId: State.charId,
+            stage: State.currentStage,
+            compStars: State.sessionStars,
+            raStars: State.sessionReadAloudStars,
+            coins: State.sessionCoins,
+            x: 0,
+            z: 6,
+            isAI: false
+        };
+        State.players = [me, ...aiList];
+    }
+
+    const MultiplayerSync = {
+        connectFirebaseFromInput() {
+            const raw = document.getElementById('firebase-config-input').value.trim();
+            if (!raw) {
+                showToast('กรุณาวาง Firebase Config JSON ก่อนกดเชื่อมต่อ');
+                return;
+            }
+            try {
+                const cfg = JSON.parse(raw);
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(cfg);
+                }
+                State.firebaseDb = firebase.database();
+                State.firebaseConnected = true;
+                document.getElementById('firebase-status-text').textContent = 'สถานะ: 🟢 เชื่อมต่อ Firebase สำเร็จ! พร้อมเล่นหลายคนข้ามเครื่อง';
+                document.getElementById('firebase-status-text').className = 'text-xs font-bold text-emerald-700';
+                document.getElementById('teacher-sync-badge').textContent = '🌐 เชื่อมต่อออนไลน์ Firebase แล้ว';
+                this.listenRoom();
+                showToast('เชื่อมต่อ Firebase สำเร็จแล้ว! 🎉');
+            } catch (e) {
+                console.error(e);
+                showToast('รูปแบบ JSON ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง');
+            }
+        },
+        pushMyState() {
+            const me = State.players.find(p => p.id === 'me');
+            if (me) {
+                me.name = State.nickname;
+                me.charId = State.charId;
+                me.stage = State.currentStage;
+                me.compStars = State.sessionStars;
+                me.raStars = State.sessionReadAloudStars;
+                me.coins = State.sessionCoins;
+            }
+            if (State.firebaseConnected && State.firebaseDb && me) {
+                const safeId = 'stu_' + State.nickname.replace(/[^a-zA-Z0-9ก-๙]/g, '_');
+                State.firebaseDb.ref(`rooms/${State.roomCode}/players/${safeId}`).set({
+                    name: me.name,
+                    charId: me.charId,
+                    stage: me.stage,
+                    compStars: me.compStars,
+                    raStars: me.raStars,
+                    coins: me.coins,
+                    x: Number(me.x.toFixed(2)),
+                    z: Number(me.z.toFixed(2)),
+                    updatedAt: Date.now()
+                });
+            }
+        },
+        listenRoom() {
+            if (!State.firebaseConnected || !State.firebaseDb) return;
+            State.firebaseDb.ref(`rooms/${State.roomCode}/settings`).on('value', snap => {
+                const val = snap.val();
+                if (val) {
+                    State.teacherSettings = { ...State.teacherSettings, ...val };
+                    document.getElementById('hud-paused-overlay').classList.toggle('hidden', !State.teacherSettings.paused);
+                }
+            });
+            State.firebaseDb.ref(`rooms/${State.roomCode}/players`).on('value', snap => {
+                const val = snap.val();
+                if (!val) return;
+                const safeMe = 'stu_' + State.nickname.replace(/[^a-zA-Z0-9ก-๙]/g, '_');
+                Object.keys(val).forEach(key => {
+                    if (key === safeMe) return;
+                    const remote = val[key];
+                    let existing = State.players.find(p => p.id === key);
+                    if (!existing) {
+                        existing = { id: key, isAI: false, x: 0, z: 0 };
+                        State.players.push(existing);
+                        World3D.spawnRemoteCharacter(existing);
+                    }
+                    Object.assign(existing, remote);
+                });
+                TeacherPanel.refreshUI();
+            });
+        }
+    };
+
+    /**
+     * =========================================================================
+     * 6. THREE.JS 3D WORLD ENGINE (5 STAGES, 5 CHARACTERS, COINS, PARTICLES)
+     * =========================================================================
+     */
+    const World3D = {
+        scene: null,
+        camera: null,
+        renderer: null,
+        raycaster: new THREE.Raycaster(),
+        mouse: new THREE.Vector2(),
+        groundMesh: null,
+        stageGroup: null,
+        playerMeshes: {}, // id -> THREE.Group
+        missionNodes: [], // { mesh, ring, completed, index }
+        coins: [], // { mesh, collected }
+        bridgePlanks: [], // For Stage 3 Rainbow Bridge
+        particles: [], // Star burst & fireworks particles
+        targetPos: null,
+        keysPressed: {},
+        cameraAngleOffset: 0,
+        isDraggingCamera: false,
+        lastPointerX: 0,
+
+        init() {
+            const container = document.getElementById('canvas-container');
+            this.scene = new THREE.Scene();
+            this.scene.background = new THREE.Color(0x7dd3fc);
+            this.scene.fog = new THREE.Fog(0xbae6fd, 25, 75);
+
+            this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 150);
+            this.camera.position.set(0, 11, 16);
+            this.camera.lookAt(0, 0, 0);
+
+            this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            this.renderer.shadowMap.enabled = true;
+            this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(this.renderer.domElement);
+
+            // Lights
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x4ade80, 0.85);
+            hemiLight.position.set(0, 30, 0);
+            this.scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+            dirLight.position.set(15, 28, 18);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 1;
+            dirLight.shadow.camera.far = 80;
+            const d = 28;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            this.scene.add(dirLight);
+
+            this.stageGroup = new THREE.Group();
+            this.scene.add(this.stageGroup);
+
+            // Build initial stage & characters
+            this.buildStage(1);
+            this.syncAllCharacters();
+
+            // Event Listeners
+            window.addEventListener('resize', () => this.onResize());
+            this.setupControls();
+        },
+
+        onResize() {
+            if (!this.camera || !this.renderer) return;
+            this.camera.aspect = window.innerWidth / window.innerHeight;
+            this.camera.updateProjectionMatrix();
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+        },
+
+        setupControls() {
+            const dom = this.renderer.domElement;
+
+            // Pointer click/tap on ground to walk
+            let downX = 0, downY = 0;
+            dom.addEventListener('pointerdown', (e) => {
+                downX = e.clientX;
+                downY = e.clientY;
+                this.isDraggingCamera = true;
+                this.lastPointerX = e.clientX;
+            });
+
+            dom.addEventListener('pointermove', (e) => {
+                if (this.isDraggingCamera) {
+                    const dx = e.clientX - this.lastPointerX;
+                    this.cameraAngleOffset -= dx * 0.005;
+                    this.cameraAngleOffset = Math.max(-0.8, Math.min(0.8, this.cameraAngleOffset));
+                    this.lastPointerX = e.clientX;
+                }
+            });
+
+            dom.addEventListener('pointerup', (e) => {
+                this.isDraggingCamera = false;
+                const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+                if (dist < 10 && State.role === 'student' && !State.teacherSettings.paused) {
+                    this.handleGroundTap(e.clientX, e.clientY);
+                }
+            });
+
+            // Keyboard Arrows / WASD
+            window.addEventListener('keydown', (e) => {
+                this.keysPressed[e.key.toLowerCase()] = true;
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                    this.targetPos = null;
+                }
+            });
+            window.addEventListener('keyup', (e) => {
+                this.keysPressed[e.key.toLowerCase()] = false;
+            });
+
+            // On-screen Touch D-Pad
+            const bindDpad = (id, keyName) => {
+                const btn = document.getElementById(id);
+                if (!btn) return;
+                const press = (ev) => { ev.preventDefault(); this.keysPressed[keyName] = true; this.targetPos = null; };
+                const release = (ev) => { ev.preventDefault(); this.keysPressed[keyName] = false; };
+                btn.addEventListener('pointerdown', press);
+                btn.addEventListener('pointerup', release);
+                btn.addEventListener('pointerleave', release);
+            };
+            bindDpad('dpad-up', 'arrowup');
+            bindDpad('dpad-down', 'arrowdown');
+            bindDpad('dpad-left', 'arrowleft');
+            bindDpad('dpad-right', 'arrowright');
+        },
+
+        handleGroundTap(clientX, clientY) {
+            if (!this.groundMesh) return;
+            this.mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            this.mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+            this.raycaster.setFromCamera(this.mouse, this.camera);
+
+            // Check if tapped directly on a mission node
+            const nodeMeshes = this.missionNodes.map(n => n.mesh);
+            const nodeHits = this.raycaster.intersectObjects(nodeMeshes, true);
+            if (nodeHits.length > 0) {
+                let hitObj = nodeHits[0].object;
+                while (hitObj.parent && hitObj.userData.missionIndex === undefined) {
+                    hitObj = hitObj.parent;
+                }
+                if (hitObj.userData.missionIndex !== undefined) {
+                    const node = this.missionNodes[hitObj.userData.missionIndex];
+                    this.targetPos = new THREE.Vector3(node.mesh.position.x, 0, node.mesh.position.z + 1.2);
+                    this.spawnTapRing(node.mesh.position.x, node.mesh.position.z);
+                    return;
+                }
+            }
+
+            const hits = this.raycaster.intersectObject(this.groundMesh);
+            if (hits.length > 0) {
+                const pt = hits[0].point;
+                const clampedX = Math.max(-14, Math.min(14, pt.x));
+                const clampedZ = Math.max(-34, Math.min(12, pt.z));
+                this.targetPos = new THREE.Vector3(clampedX, 0, clampedZ);
+                this.spawnTapRing(clampedX, clampedZ);
+            }
+        },
+
+        spawnTapRing(x, z) {
+            const geo = new THREE.RingGeometry(0.2, 0.55, 24);
+            const mat = new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+            const ring = new THREE.Mesh(geo, mat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(x, 0.08, z);
+            this.stageGroup.add(ring);
+            setTimeout(() => {
+                this.stageGroup.remove(ring);
+                geo.dispose();
+                mat.dispose();
+            }, 450);
+        },
+
+        // Create Cute Low-Poly 3D Character Model
+        createCharacterMesh(charId) {
+            const cfg = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
+            const group = new THREE.Group();
+
+            // Body
+            const bodyGeo = new THREE.CylinderGeometry(0.45, 0.55, 1.0, 16);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.5 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.65;
+            body.castShadow = true;
+            group.add(body);
+
+            // Head
+            const headGeo = new THREE.SphereGeometry(0.55, 20, 20);
+            const headColor = charId === 'explorer' ? 0xfed7aa : cfg.color;
+            const headMat = new THREE.MeshStandardMaterial({ color: headColor, roughness: 0.45 });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.y = 1.5;
+            head.castShadow = true;
+            group.add(head);
+
+            // Eyes
+            const eyeGeo = new THREE.SphereGeometry(0.08, 10, 10);
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+            const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+            leftEye.position.set(-0.2, 1.55, 0.48);
+            const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+            rightEye.position.set(0.2, 1.55, 0.48);
+            group.add(leftEye, rightEye);
+
+            // Rosy Cheeks
+            const cheekGeo = new THREE.SphereGeometry(0.09, 10, 10);
+            const cheekMat = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
+            const lCheek = new THREE.Mesh(cheekGeo, cheekMat);
+            lCheek.position.set(-0.32, 1.42, 0.43);
+            const rCheek = new THREE.Mesh(cheekGeo, cheekMat);
+            rCheek.position.set(0.32, 1.42, 0.43);
+            group.add(lCheek, rCheek);
+
+            // Character-Specific Ears / Hat
+            const earMat = new THREE.MeshStandardMaterial({ color: cfg.earColor, roughness: 0.5 });
+            if (charId === 'rabbit') {
+                const earGeo = new THREE.CylinderGeometry(0.11, 0.13, 0.75, 12);
+                const e1 = new THREE.Mesh(earGeo, headMat);
+                e1.position.set(-0.22, 2.25, 0);
+                const e2 = new THREE.Mesh(earGeo, headMat);
+                e2.position.set(0.22, 2.25, 0);
+                group.add(e1, e2);
+            } else if (charId === 'bear') {
+                const earGeo = new THREE.SphereGeometry(0.2, 12, 12);
+                const e1 = new THREE.Mesh(earGeo, earMat);
+                e1.position.set(-0.42, 1.95, 0);
+                const e2 = new THREE.Mesh(earGeo, earMat);
+                e2.position.set(0.42, 1.95, 0);
+                group.add(e1, e2);
+            } else if (charId === 'cat') {
+                const earGeo = new THREE.ConeGeometry(0.2, 0.4, 4);
+                const e1 = new THREE.Mesh(earGeo, headMat);
+                e1.position.set(-0.35, 2.05, 0);
+                e1.rotation.z = 0.25;
+                const e2 = new THREE.Mesh(earGeo, headMat);
+                e2.position.set(0.35, 2.05, 0);
+                e2.rotation.z = -0.25;
+                group.add(e1, e2);
+            } else if (charId === 'dog') {
+                const earGeo = new THREE.BoxGeometry(0.18, 0.5, 0.25);
+                const e1 = new THREE.Mesh(earGeo, earMat);
+                e1.position.set(-0.55, 1.55, 0);
+                e1.rotation.z = 0.2;
+                const e2 = new THREE.Mesh(earGeo, earMat);
+                e2.position.set(0.55, 1.55, 0);
+                e2.rotation.z = -0.2;
+                group.add(e1, e2);
+            } else if (charId === 'explorer') {
+                // Explorer Hat
+                const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.08, 20), earMat);
+                brim.position.y = 1.92;
+                const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.35, 20), earMat);
+                crown.position.y = 2.1;
+                group.add(brim, crown);
+            }
+
+            // Little Backpack
+            const pack = new THREE.Mesh(
+                new THREE.BoxGeometry(0.55, 0.6, 0.3),
+                new THREE.MeshStandardMaterial({ color: 0xef4444 })
+            );
+            pack.position.set(0, 0.75, -0.45);
+            group.add(pack);
+
+            return group;
+        },
+
+        syncAllCharacters() {
+            // Remove old meshes
+            Object.values(this.playerMeshes).forEach(m => this.scene.remove(m));
+            this.playerMeshes = {};
+            document.getElementById('labels-container').innerHTML = '';
+
+            State.players.forEach(p => {
+                this.spawnRemoteCharacter(p);
+            });
+        },
+
+        spawnRemoteCharacter(p) {
+            const mesh = this.createCharacterMesh(p.charId);
+            mesh.position.set(p.x || 0, 0, p.z || 5);
+            this.scene.add(mesh);
+            this.playerMeshes[p.id] = mesh;
+
+            // Create DOM Nameplate
+            const label = document.createElement('div');
+            label.id = `label-${p.id}`;
+            label.className = `player-label ${p.id === 'me' ? 'me' : ''}`;
+            const totalStars = (p.compStars || 0) + (p.raStars || 0);
+            label.textContent = `${p.name} ⭐${toThaiNum(totalStars)}`;
+            document.getElementById('labels-container').appendChild(label);
+        },
+
+        buildStage(stageNum) {
+            const theme = STAGES[stageNum] || STAGES[1];
+            this.scene.background = new THREE.Color(theme.skyColor);
+            this.scene.fog = new THREE.Fog(theme.fogColor, 26, 75);
+
+            // Clear old stage props
+            while (this.stageGroup.children.length > 0) {
+                this.stageGroup.remove(this.stageGroup.children[0]);
+            }
+            this.missionNodes = [];
+            this.coins = [];
+            this.bridgePlanks = [];
+
+            // Ground Plane
+            const groundGeo = new THREE.PlaneGeometry(60, 70);
+            const groundMat = new THREE.MeshStandardMaterial({ color: theme.groundColor, roughness: 0.85 });
+            this.groundMesh = new THREE.Mesh(groundGeo, groundMat);
+            this.groundMesh.rotation.x = -Math.PI / 2;
+            this.groundMesh.receiveShadow = true;
+            this.stageGroup.add(this.groundMesh);
+
+            // Winding Adventure Path
+            const pathMat = new THREE.MeshStandardMaterial({ color: theme.pathColor, roughness: 0.7 });
+            if (stageNum !== 3) {
+                const pathMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 44), pathMat);
+                pathMesh.rotation.x = -Math.PI / 2;
+                pathMesh.position.set(0, 0.03, -12);
+                pathMesh.receiveShadow = true;
+                this.stageGroup.add(pathMesh);
+            } else {
+                // Stage 3: Rainbow Bridge Planks appearing one by one!
+                const rainbowColors = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x3b82f6, 0xa855f7];
+                for (let i = 0; i < 12; i++) {
+                    const plankGeo = new THREE.BoxGeometry(4.8, 0.35, 2.6);
+                    const plankMat = new THREE.MeshStandardMaterial({
+                        color: rainbowColors[i % rainbowColors.length],
+                        transparent: true,
+                        opacity: i < 2 ? 1.0 : 0.25
+                    });
+                    const plank = new THREE.Mesh(plankGeo, plankMat);
+                    plank.position.set(0, 0.15, 4 - i * 3.0);
+                    plank.receiveShadow = true;
+                    this.stageGroup.add(plank);
+                    this.bridgePlanks.push(plank);
+                }
+            }
+
+            // Stage-Specific 3D Decorations
+            this.decorateStageEnvironment(stageNum);
+
+            // Create 5 Mission Pedestals along the route
+            const missionCoords = [
+                { x: -1.8, z: 0 },
+                { x: 1.8, z: -6.5 },
+                { x: -1.8, z: -13 },
+                { x: 1.8, z: -19.5 },
+                { x: 0, z: -26.5 }
+            ];
+
+            missionCoords.forEach((pos, idx) => {
+                const nodeGroup = new THREE.Group();
+                nodeGroup.position.set(pos.x, 0, pos.z);
+                nodeGroup.userData.missionIndex = idx;
+
+                // Glowing Base Ring
+                const ringGeo = new THREE.CylinderGeometry(1.35, 1.45, 0.2, 24);
+                const ringMat = new THREE.MeshStandardMaterial({
+                    color: 0xfacc15,
+                    emissive: 0xf59e0b,
+                    emissiveIntensity: 0.4
+                });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.position.y = 0.1;
+                nodeGroup.add(ring);
+
+                // Floating Question Star Crystal
+                const starGeo = new THREE.OctahedronGeometry(0.65, 0);
+                const starMat = new THREE.MeshStandardMaterial({
+                    color: 0x3b82f6,
+                    emissive: 0x2563eb,
+                    emissiveIntensity: 0.35
+                });
+                const crystal = new THREE.Mesh(starGeo, starMat);
+                crystal.position.y = 1.65;
+                nodeGroup.add(crystal);
+
+                this.stageGroup.add(nodeGroup);
+                this.missionNodes.push({
+                    mesh: nodeGroup,
+                    ring: ring,
+                    crystal: crystal,
+                    completed: false,
+                    index: idx
+                });
+            });
+
+            // Scatter Collectible Gold Coins between Missions
+            for (let i = 0; i < 12; i++) {
+                const coinGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.12, 18);
+                const coinMat = new THREE.MeshStandardMaterial({
+                    color: 0xfacc15,
+                    emissive: 0xca8a04,
+                    emissiveIntensity: 0.3,
+                    metalness: 0.4,
+                    roughness: 0.2
+                });
+                const coin = new THREE.Mesh(coinGeo, coinMat);
+                coin.rotation.x = Math.PI / 2;
+                const cx = Math.sin(i * 1.3) * 2.2;
+                const cz = 3 - i * 2.6;
+                coin.position.set(cx, 0.85, cz);
+                this.stageGroup.add(coin);
+                this.coins.push({ mesh: coin, collected: false });
+            }
+
+            // Reset Player Position to Start of Stage
+            const me = State.players.find(p => p.id === 'me');
+            if (me) {
+                me.x = 0;
+                me.z = 6;
+                if (this.playerMeshes['me']) {
+                    this.playerMeshes['me'].position.set(0, 0, 6);
+                }
+            }
+            this.targetPos = null;
+        },
+
+        decorateStageEnvironment(stageNum) {
+            if (stageNum === 1) {
+                // Stage 1: Magic Forest (Cartoon Trees & Cute Mushrooms)
+                for (let i = 0; i < 24; i++) {
+                    const side = i % 2 === 0 ? -1 : 1;
+                    const x = side * (5 + (i % 4) * 3.2);
+                    const z = 8 - i * 1.8;
+                    const tree = new THREE.Group();
+                    const trunk = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.35, 0.45, 1.8, 10),
+                        new THREE.MeshStandardMaterial({ color: 0x78350f })
+                    );
+                    trunk.position.y = 0.9;
+                    const leaves = new THREE.Mesh(
+                        new THREE.ConeGeometry(1.7, 3.2, 12),
+                        new THREE.MeshStandardMaterial({ color: i % 3 === 0 ? 0x16a34a : 0x22c55e })
+                    );
+                    leaves.position.y = 2.8;
+                    leaves.castShadow = true;
+                    tree.add(trunk, leaves);
+                    tree.position.set(x, 0, z);
+                    this.stageGroup.add(tree);
+
+                    // Cute Red Mushroom
+                    if (i % 2 === 0) {
+                        const mush = new THREE.Group();
+                        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+                        stem.position.y = 0.25;
+                        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.48, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+                        cap.position.y = 0.45;
+                        mush.add(stem, cap);
+                        mush.position.set(side * 3.4, 0, z + 0.6);
+                        this.stageGroup.add(mush);
+                    }
+                }
+            } else if (stageNum === 2) {
+                // Stage 2: Colorful Market Stalls
+                const stallColors = [0xef4444, 0x3b82f6, 0x22c55e, 0xa855f7, 0xf97316];
+                for (let i = 0; i < 10; i++) {
+                    const side = i % 2 === 0 ? -1 : 1;
+                    const stall = new THREE.Group();
+                    const counter = new THREE.Mesh(
+                        new THREE.BoxGeometry(2.8, 1.1, 1.8),
+                        new THREE.MeshStandardMaterial({ color: 0xd97706 })
+                    );
+                    counter.position.y = 0.55;
+                    const canopy = new THREE.Mesh(
+                        new THREE.BoxGeometry(3.1, 0.35, 2.2),
+                        new THREE.MeshStandardMaterial({ color: stallColors[i % stallColors.length] })
+                    );
+                    canopy.position.y = 2.6;
+                    stall.add(counter, canopy);
+                    stall.position.set(side * 5.2, 0, 2 - i * 3.4);
+                    this.stageGroup.add(stall);
+                }
+            } else if (stageNum === 3) {
+                // Stage 3: Floating Clouds around Rainbow Bridge
+                for (let i = 0; i < 14; i++) {
+                    const cloud = new THREE.Mesh(
+                        new THREE.SphereGeometry(1.5, 12, 12),
+                        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 })
+                    );
+                    const side = i % 2 === 0 ? -1 : 1;
+                    cloud.position.set(side * (6 + (i % 3) * 2.5), 1.5 + (i % 3), 4 - i * 2.8);
+                    cloud.scale.set(1.6, 0.7, 1.1);
+                    this.stageGroup.add(cloud);
+                }
+            } else if (stageNum === 4) {
+                // Stage 4: Storybook Village Houses
+                const wallColors = [0xfef08a, 0xfbcfe8, 0xbae6fd, 0xfed7aa];
+                for (let i = 0; i < 8; i++) {
+                    const side = i % 2 === 0 ? -1 : 1;
+                    const house = new THREE.Group();
+                    const walls = new THREE.Mesh(
+                        new THREE.BoxGeometry(3.2, 2.4, 3.0),
+                        new THREE.MeshStandardMaterial({ color: wallColors[i % wallColors.length] })
+                    );
+                    walls.position.y = 1.2;
+                    walls.castShadow = true;
+                    const roof = new THREE.Mesh(
+                        new THREE.ConeGeometry(2.6, 1.6, 4),
+                        new THREE.MeshStandardMaterial({ color: 0xef4444 })
+                    );
+                    roof.position.y = 3.2;
+                    roof.rotation.y = Math.PI / 4;
+                    house.add(walls, roof);
+                    house.position.set(side * 6.2, 0, 1 - i * 4.2);
+                    this.stageGroup.add(house);
+                }
+            } else if (stageNum === 5) {
+                // Stage 5: Golden RT Victory Castle & Treasure Chest at End
+                const castle = new THREE.Group();
+                const keep = new THREE.Mesh(
+                    new THREE.BoxGeometry(7, 5.5, 5),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.3, roughness: 0.4 })
+                );
+                keep.position.y = 2.75;
+                castle.add(keep);
+
+                [-3.5, 3.5].forEach(tx => {
+                    const tower = new THREE.Mesh(
+                        new THREE.CylinderGeometry(1.1, 1.2, 7.2, 16),
+                        new THREE.MeshStandardMaterial({ color: 0xf59e0b })
+                    );
+                    tower.position.set(tx, 3.6, 1.8);
+                    const spire = new THREE.Mesh(
+                        new THREE.ConeGeometry(1.4, 2.2, 16),
+                        new THREE.MeshStandardMaterial({ color: 0xec4899 })
+                    );
+                    spire.position.set(tx, 8.2, 1.8);
+                    castle.add(tower, spire);
+                });
+                castle.position.set(0, 0, -34);
+                this.stageGroup.add(castle);
+            }
+        },
+
+        spawnStarBurst(x, y, z, count = 24) {
+            const colors = [0xfacc15, 0xf472b6, 0x38bdf8, 0x4ade80, 0xa855f7];
+            for (let i = 0; i < count; i++) {
+                const geo = new THREE.OctahedronGeometry(0.22, 0);
+                const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
+                const p = new THREE.Mesh(geo, mat);
+                p.position.set(x, y + 1.2, z);
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 0.08 + Math.random() * 0.16;
+                this.scene.add(p);
+                this.particles.push({
+                    mesh: p,
+                    vx: Math.cos(angle) * speed,
+                    vy: 0.14 + Math.random() * 0.18,
+                    vz: Math.sin(angle) * speed,
+                    life: 55
+                });
+            }
+        },
+
+        update(time) {
+            const t = time * 0.001;
+
+            // Animate Mission Nodes & Coins
+            this.missionNodes.forEach((n, idx) => {
+                n.crystal.rotation.y = t * 2 + idx;
+                n.crystal.position.y = 1.65 + Math.sin(t * 3 + idx) * 0.18;
+            });
+            this.coins.forEach((c, idx) => {
+                if (!c.collected) {
+                    c.mesh.rotation.z = t * 3 + idx;
+                    c.mesh.position.y = 0.85 + Math.sin(t * 4 + idx) * 0.12;
+                }
+            });
+
+            // Update Particles
+            for (let i = this.particles.length - 1; i >= 0; i--) {
+                const pt = this.particles[i];
+                pt.mesh.position.x += pt.vx;
+                pt.mesh.position.y += pt.vy;
+                pt.mesh.position.z += pt.vz;
+                pt.vy -= 0.008; // gravity
+                pt.mesh.rotation.x += 0.1;
+                pt.mesh.rotation.y += 0.1;
+                pt.life--;
+                if (pt.life <= 0) {
+                    this.scene.remove(pt.mesh);
+                    pt.mesh.geometry.dispose();
+                    pt.mesh.material.dispose();
+                    this.particles.splice(i, 1);
+                }
+            }
+
+            // Player Movement (when in student mode & not paused & modal closed)
+            const me = State.players.find(p => p.id === 'me');
+            const modalOpen = !document.getElementById('modal-question').classList.contains('hidden') ||
+                              !document.getElementById('modal-readaloud').classList.contains('hidden') ||
+                              !document.getElementById('modal-victory').classList.contains('hidden');
+
+            if (me && State.role === 'student' && !State.teacherSettings.paused && !modalOpen) {
+                const speed = 0.14;
+                let moveX = 0, moveZ = 0;
+
+                if (this.keysPressed['arrowup'] || this.keysPressed['w']) moveZ -= 1;
+                if (this.keysPressed['arrowdown'] || this.keysPressed['s']) moveZ += 1;
+                if (this.keysPressed['arrowleft'] || this.keysPressed['a']) moveX -= 1;
+                if (this.keysPressed['arrowright'] || this.keysPressed['d']) moveX += 1;
+
+                if (moveX !== 0 || moveZ !== 0) {
+                    const len = Math.hypot(moveX, moveZ);
+                    me.x += (moveX / len) * speed;
+                    me.z += (moveZ / len) * speed;
+                } else if (this.targetPos) {
+                    const dx = this.targetPos.x - me.x;
+                    const dz = this.targetPos.z - me.z;
+                    const dist = Math.hypot(dx, dz);
+                    if (dist > 0.2) {
+                        me.x += (dx / dist) * speed;
+                        me.z += (dz / dist) * speed;
+                        moveX = dx;
+                        moveZ = dz;
+                    } else {
+                        this.targetPos = null;
+                    }
+                }
+
+                // Clamp bounds
+                me.x = Math.max(-13, Math.min(13, me.x));
+                me.z = Math.max(-32, Math.min(11, me.z));
+
+                const myMesh = this.playerMeshes['me'];
+                if (myMesh) {
+                    myMesh.position.x = me.x;
+                    myMesh.position.z = me.z;
+                    if (moveX !== 0 || moveZ !== 0) {
+                        myMesh.rotation.y = Math.atan2(moveX, moveZ);
+                        myMesh.position.y = Math.abs(Math.sin(t * 14)) * 0.18; // Cute hop while walking
+                    } else {
+                        myMesh.position.y = 0;
+                    }
+                }
+
+                // Check Coin Collection
+                this.coins.forEach(c => {
+                    if (!c.collected && Math.hypot(me.x - c.mesh.position.x, me.z - c.mesh.position.z) < 1.15) {
+                        c.collected = true;
+                        c.mesh.visible = false;
+                        State.sessionCoins += 10;
+                        AudioEngine.playCoin();
+                        UI.updateHUD();
+                        MultiplayerSync.pushMyState();
+                    }
+                });
+
+                // Check Mission Pedestal Trigger
+                this.missionNodes.forEach((node) => {
+                    if (!node.completed && Math.hypot(me.x - node.mesh.position.x, me.z - node.mesh.position.z) < 1.45) {
+                        this.targetPos = null;
+                        this.keysPressed = {};
+                        Game.openMission(node.index);
+                    }
+                });
+            }
+
+            // Animate AI Classmates walking gently in the 3D scene
+            State.players.forEach((p, idx) => {
+                if (!p.isAI) return;
+                const mesh = this.playerMeshes[p.id];
+                if (!mesh) return;
+                const dx = (p.targetX || 0) - p.x;
+                const dz = (p.targetZ || 0) - p.z;
+                const dist = Math.hypot(dx, dz);
+                if (dist > 0.3) {
+                    p.x += (dx / dist) * 0.04;
+                    p.z += (dz / dist) * 0.04;
+                    mesh.rotation.y = Math.atan2(dx, dz);
+                    mesh.position.y = Math.abs(Math.sin(t * 10 + idx)) * 0.12;
+                } else if (Math.random() < 0.01) {
+                    p.targetX = (Math.random() - 0.5) * 8;
+                    p.targetZ = 4 - Math.random() * 28;
+                }
+                mesh.position.x = p.x;
+                mesh.position.z = p.z;
+            });
+
+            // Smooth Follow Camera
+            if (me && this.playerMeshes['me']) {
+                const camRadius = 11.5;
+                const targetCamX = me.x + Math.sin(this.cameraAngleOffset) * camRadius;
+                const targetCamZ = me.z + Math.cos(this.cameraAngleOffset) * camRadius;
+                this.camera.position.x += (targetCamX - this.camera.position.x) * 0.08;
+                this.camera.position.y += (8.5 - this.camera.position.y) * 0.08;
+                this.camera.position.z += (targetCamZ - this.camera.position.z) * 0.08;
+                this.camera.lookAt(me.x, 1.3, me.z - 2.5);
+            }
+
+            // Update 2D Screen Projections for Floating Nameplates
+            this.updateNameplates();
+
+            this.renderer.render(this.scene, this.camera);
+        },
+
+        updateNameplates() {
+            if (State.role !== 'student') {
+                document.getElementById('labels-container').style.display = 'none';
+                return;
+            }
+            document.getElementById('labels-container').style.display = 'block';
+
+            State.players.forEach(p => {
+                const mesh = this.playerMeshes[p.id];
+                const label = document.getElementById(`label-${p.id}`);
+                if (!mesh || !label) return;
+
+                const pos = new THREE.Vector3(mesh.position.x, mesh.position.y + 2.55, mesh.position.z);
+                pos.project(this.camera);
+
+                if (pos.z > 1) {
+                    label.style.display = 'none';
+                } else {
+                    label.style.display = 'block';
+                    const x = (pos.x * 0.5 + 0.5) * window.innerWidth;
+                    const y = (-pos.y * 0.5 + 0.5) * window.innerHeight;
+                    label.style.left = `${x}px`;
+                    label.style.top = `${y}px`;
+                    const totalStars = (p.compStars || 0) + (p.raStars || 0);
+                    label.textContent = `${p.name} ⭐${toThaiNum(totalStars)}`;
+                }
+            });
+        }
+    };
+
+    /**
+     * =========================================================================
+     * 7. QUIZ MODAL LOGIC (3-2-1 STAR SCORING & HINTS)
+     * =========================================================================
+     */
+    const QuizModal = {
+        currentQuestion: null,
+        currentNodeIndex: 0,
+        attempts: 0,
+        hintUsed: false,
+        solved: false,
+
+        open(question, nodeIndex) {
+            this.currentQuestion = question;
+            this.currentNodeIndex = nodeIndex;
+            this.attempts = 0;
+            this.hintUsed = false;
+            this.solved = false;
+
+            const modal = document.getElementById('modal-question');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            document.getElementById('q-category-badge').textContent = `ด่านที่ ${toThaiNum(question.stage)} • ${question.cat}`;
+            document.getElementById('q-stars-potential').textContent = 'รางวัล: ⭐⭐⭐';
+            document.getElementById('q-hint-box').classList.add('hidden');
+            document.getElementById('q-feedback-box').classList.add('hidden');
+
+            // Passage handling (Stage 4)
+            const passageBox = document.getElementById('q-passage-box');
+            const speakPassageBtn = document.getElementById('btn-speak-passage');
+            if (question.passage) {
+                passageBox.classList.remove('hidden');
+                document.getElementById('q-passage-text').textContent = question.passage;
+                // Strict RT Exam Mode hides auto-read button for passages
+                if (State.teacherSettings.mode === 'exam') {
+                    speakPassageBtn.classList.add('hidden');
+                } else {
+                    speakPassageBtn.classList.remove('hidden');
+                }
+            } else {
+                passageBox.classList.add('hidden');
+            }
+
+            // Visual Emoji if present
+            const visEl = document.getElementById('q-visual-emoji');
+            if (question.visual) {
+                visEl.textContent = question.visual;
+                visEl.classList.remove('hidden');
+            } else {
+                visEl.classList.add('hidden');
+            }
+
+            document.getElementById('q-prompt-text').textContent = question.prompt;
+
+            // Audio Controls visibility
+            const audioControls = document.getElementById('q-audio-controls');
+            if (State.teacherSettings.mode === 'exam' && question.stage === 4) {
+                audioControls.classList.add('hidden');
+            } else {
+                audioControls.classList.remove('hidden');
+                // Auto speak word/prompt in practice mode for Stage 1
+                if (State.teacherSettings.mode === 'practice' && question.stage === 1 && question.speakText) {
+                    setTimeout(() => AudioEngine.speakThai(question.speakText, 0.82), 300);
+                }
+            }
+
+            // Render 3 Large Kid-Friendly Option Buttons
+            const grid = document.getElementById('q-options-grid');
+            grid.innerHTML = '';
+            question.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-kid bg-white hover:bg-blue-50 border-3 border-blue-300 rounded-2xl p-4 text-left font-bold text-xl sm:text-2xl text-slate-800 flex items-center gap-3 transition';
+                btn.innerHTML = `
+                    <span class="w-10 h-10 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center font-mali text-lg shrink-0">
+                        ${toThaiNum(idx + 1)}
+                    </span>
+                    <span>${optText}</span>
+                `;
+                btn.onclick = () => this.submitAnswer(idx, btn);
+                grid.appendChild(btn);
+            });
+        },
+
+        speakPrompt() {
+            if (!this.currentQuestion) return;
+            const txt = this.currentQuestion.speakText || this.currentQuestion.prompt;
+            AudioEngine.speakThai(txt, 0.85);
+        },
+
+        speakPassage() {
+            if (!this.currentQuestion || !this.currentQuestion.passage) return;
+            AudioEngine.speakThai(this.currentQuestion.passage, 0.85);
+        },
+
+        showHint() {
+            if (!this.currentQuestion || this.solved) return;
+            this.hintUsed = true;
+            const hintBox = document.getElementById('q-hint-box');
+            hintBox.textContent = `💡 คำใบ้: ${this.currentQuestion.hint}`;
+            hintBox.classList.remove('hidden');
+            this.updatePotentialStarsDisplay();
+            AudioEngine.speakThai(this.currentQuestion.hint, 0.9);
+        },
+
+        updatePotentialStarsDisplay() {
+            const stars = this.calculateEarnedStars();
+            document.getElementById('q-stars-potential').textContent = `รางวัล: ${'⭐'.repeat(stars)}`;
+        },
+
+        calculateEarnedStars() {
+            if (this.hintUsed) return 1;
+            if (this.attempts === 0) return 3;
+            if (this.attempts === 1) return 2;
+            return 1;
+        },
+
+        submitAnswer(selectedIdx, btnEl) {
+            if (this.solved) return;
+            const q = this.currentQuestion;
+            const feedbackBox = document.getElementById('q-feedback-box');
+            const feedbackTitle = document.getElementById('q-feedback-title');
+            const feedbackDesc = document.getElementById('q-feedback-desc');
+
+            if (selectedIdx === q.answer) {
+                // CORRECT!
+                this.solved = true;
+                const earnedStars = this.calculateEarnedStars();
+
+                btnEl.classList.remove('bg-white', 'border-blue-300');
+                btnEl.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-950');
+
+                AudioEngine.playCorrect();
+                const praises = ['เก่งมากเลย!', 'ยอดเยี่ยมที่สุด!', 'ถูกต้องนะจ๊ะ เก่งมาก!'];
+                const praise = praises[Math.floor(Math.random() * praises.length)];
+                AudioEngine.speakThai(praise, 1.0);
+
+                // Award Stars & Coins (No penalty ever)
+                State.sessionStars += earnedStars;
+                State.sessionCoins += 20;
+                State.totalSavedStars += earnedStars;
+                localStorage.setItem('rt_total_stars', String(State.totalSavedStars));
+
+                feedbackBox.className = 'rounded-2xl p-4 text-center mt-3 bg-emerald-50 border-3 border-emerald-400 animate-pop';
+                feedbackTitle.textContent = `🎉 ${praise} รับไปเลย ${'⭐'.repeat(earnedStars)} (${toThaiNum(earnedStars)} ดาว)`;
+                feedbackTitle.className = 'font-mali text-xl sm:text-2xl font-bold text-emerald-900 mb-1';
+                feedbackDesc.textContent = `เฉลย: ${q.explain}`;
+                feedbackDesc.className = 'text-sm sm:text-base font-semibold text-emerald-800 mb-3';
+                document.getElementById('q-next-btn').classList.remove('hidden');
+
+                // Mark 3D Node Completed & Star Burst
+                Game.completeMissionNode(this.currentNodeIndex);
+                UI.updateHUD();
+                MultiplayerSync.pushMyState();
+            } else {
+                // WRONG -> Friendly Hint, No Score Deduction, Allow Retry
+                this.attempts++;
+                this.updatePotentialStarsDisplay();
+                btnEl.classList.remove('bg-white', 'border-blue-300');
+                btnEl.classList.add('bg-rose-50', 'border-rose-300', 'opacity-65');
+                btnEl.disabled = true;
+
+                AudioEngine.playGentleWrong();
+                AudioEngine.speakThai('ลองอีกครั้งนะจ๊ะ', 0.95);
+
+                // Record mistake for Teacher Analysis
+                if (!State.mistakeLog[q.id]) {
+                    State.mistakeLog[q.id] = { prompt: q.prompt, cat: q.cat, count: 0 };
+                }
+                State.mistakeLog[q.id].count++;
+
+                feedbackBox.className = 'rounded-2xl p-4 text-center mt-3 bg-amber-50 border-3 border-amber-400 animate-pop';
+                feedbackTitle.textContent = '💪 ลองอีกครั้งนะ! ไม่หักคะแนนจ้า';
+                feedbackTitle.className = 'font-mali text-xl font-bold text-amber-900 mb-1';
+                feedbackDesc.textContent = `คำใบ้: ${q.hint}`;
+                feedbackDesc.className = 'text-sm sm:text-base font-semibold text-amber-800';
+                document.getElementById('q-next-btn').classList.add('hidden');
+            }
+        },
+
+        nextOrClose() {
+            this.close();
+            if (State.stageMissionsCompleted >= State.stageMissionsTotal) {
+                Game.handleStageVictory();
+            }
+        },
+
+        close() {
+            const modal = document.getElementById('modal-question');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    };
+
+    /**
+     * =========================================================================
+     * 8. READING ALOUD MODULE (ระบบฝึกอ่านออกเสียง + บันทึกเสียงส่วนตัว)
+     * =========================================================================
+     */
+    const ReadAloudModal = {
+        index: 0,
+        mediaRecorder: null,
+        audioChunks: [],
+        recordedBlobUrl: null,
+        isRecording: false,
+
+        open() {
+            const modal = document.getElementById('modal-readaloud');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            this.renderItem();
+        },
+
+        close() {
+            if (this.isRecording) this.stopRecording();
+            const modal = document.getElementById('modal-readaloud');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        },
+
+        renderItem() {
+            const item = READ_ALOUD_ITEMS[this.index];
+            document.getElementById('ra-item-type').textContent = item.type;
+            document.getElementById('ra-item-counter').textContent = `ข้อที่ ${toThaiNum(this.index + 1)} / ${toThaiNum(READ_ALOUD_ITEMS.length)}`;
+            document.getElementById('ra-word-display').textContent = item.word;
+            document.getElementById('ra-syllable-guide').textContent = `คำแนะนำ: ${item.guide}`;
+
+            // Reset recording state for new word
+            if (this.recordedBlobUrl) {
+                URL.revokeObjectURL(this.recordedBlobUrl);
+                this.recordedBlobUrl = null;
+            }
+            const playBtn = document.getElementById('btn-ra-play-mine');
+            playBtn.disabled = true;
+            playBtn.className = 'btn-kid bg-slate-200 text-slate-400 border-2 border-slate-300 py-3 px-4 rounded-2xl font-mali font-bold text-base flex items-center justify-center gap-2';
+        },
+
+        async toggleRecording() {
+            if (this.isRecording) {
+                this.stopRecording();
+                return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('อุปกรณ์นี้ไม่รองรับไมโครโฟน สามารถอ่านออกเสียงต่อหน้าคุณครูได้เลยจ้า');
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                this.audioChunks = [];
+                this.mediaRecorder = new MediaRecorder(stream);
+                this.mediaRecorder.ondataavailable = (e) => {
+                    if (e.data.size > 0) this.audioChunks.push(e.data);
+                };
+                this.mediaRecorder.onstop = () => {
+                    const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
+                    this.recordedBlobUrl = URL.createObjectURL(blob);
+                    const playBtn = document.getElementById('btn-ra-play-mine');
+                    playBtn.disabled = false;
+                    playBtn.className = 'btn-kid btn-yellow py-3 px-4 rounded-2xl font-mali font-bold text-base flex items-center justify-center gap-2';
+                    stream.getTracks().forEach(t => t.stop());
+                };
+                this.mediaRecorder.start();
+                this.isRecording = true;
+                document.getElementById('btn-ra-record').innerHTML = '<span>⏹️ หยุดอัดเสียง</span>';
+                document.getElementById('ra-record-status').classList.remove('hidden');
+            } catch (err) {
+                console.warn('Mic permission denied or unavailable:', err);
+                showToast('ไม่ได้รับอนุญาตใช้ไมโครโฟน ใช้โหมดอ่านออกเสียงต่อหน้าคุณครูด้านล่างได้เลยจ้า');
+            }
+        },
+
+        stopRecording() {
+            if (this.mediaRecorder && this.isRecording) {
+                this.mediaRecorder.stop();
+            }
+            this.isRecording = false;
+            document.getElementById('btn-ra-record').innerHTML = '<span>🎤 อัดเสียงอ่าน</span>';
+            document.getElementById('ra-record-status').classList.add('hidden');
+        },
+
+        playMyRecording() {
+            if (!this.recordedBlobUrl) return;
+            const audio = new Audio(this.recordedBlobUrl);
+            audio.play();
+        },
+
+        playSample() {
+            const item = READ_ALOUD_ITEMS[this.index];
+            AudioEngine.speakThai(item.word, 0.8);
+        },
+
+        scoreReading(stars, label) {
+            State.sessionReadAloudStars += stars;
+            State.totalSavedStars += stars;
+            localStorage.setItem('rt_total_stars', String(State.totalSavedStars));
+            AudioEngine.playCorrect();
+            AudioEngine.speakThai(`ยอดเยี่ยม! ได้รับ ${stars} ดาว`, 1.0);
+            showToast(`บันทึกผลอ่านออกเสียง (${label}) +${toThaiNum(stars)} ดาว ⭐`);
+            UI.updateHUD();
+            MultiplayerSync.pushMyState();
+            setTimeout(() => this.nextItem(), 900);
+        },
+
+        nextItem() {
+            this.index = (this.index + 1) % READ_ALOUD_ITEMS.length;
+            this.renderItem();
+        },
+
+        prevItem() {
+            this.index = (this.index - 1 + READ_ALOUD_ITEMS.length) % READ_ALOUD_ITEMS.length;
+            this.renderItem();
+        }
+    };
+
+    /**
+     * =========================================================================
+     * 9. CORE GAME CONTROLLER
+     * =========================================================================
+     */
+    const Game = {
+        startInstantDemo() {
+            State.nickname = 'น้องนักอ่าน';
+            State.charId = 'rabbit';
+            State.roomCode = 'RT101';
+            State.playMode = 'adventure';
+            this.launchGameSession();
+        },
+
+        joinAsStudent() {
+            const nick = document.getElementById('input-nickname').value.trim() || 'น้องนักอ่าน';
+            const room = document.getElementById('input-room-code').value.trim().toUpperCase() || 'RT101';
+            State.nickname = nick;
+            State.roomCode = room;
+            this.launchGameSession();
+        },
+
+        launchGameSession() {
+            AudioEngine.init();
+            State.role = 'student';
+            State.sessionStars = 0;
+            State.sessionReadAloudStars = 0;
+            State.sessionCoins = 0;
+            State.usedQuestionIds.clear();
+
+            const startStage = State.teacherSettings.stage > 0 ? State.teacherSettings.stage : 1;
+            State.currentStage = startStage;
+
+            initClassroomPlayers();
+            World3D.syncAllCharacters();
+            this.switchStage(startStage);
+
+            UI.hideAllScreens();
+            document.getElementById('screen-hud').classList.remove('hidden');
+
+            if (State.playMode === 'readaloud' || State.teacherSettings.mode === 'readaloud') {
+                ReadAloudModal.open();
+            } else {
+                AudioEngine.speakThai(`ยินดีต้อนรับสู่ ${STAGES[startStage].title}`, 0.95);
+            }
+            MultiplayerSync.pushMyState();
+        },
+
+        switchStage(stageNum) {
+            State.currentStage = stageNum;
+            State.stageMissionsCompleted = 0;
+            State.stageMissionsTotal = 5;
+
+            World3D.buildStage(stageNum);
+
+            // Highlight Stage Button
+            for (let i = 1; i <= 5; i++) {
+                const btn = document.getElementById(`stage-btn-${i}`);
+                if (btn) {
+                    btn.className = i === stageNum
+                        ? 'px-2.5 py-1 rounded-xl font-bold text-xs bg-emerald-500 text-white shadow'
+                        : 'px-2.5 py-1 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 hover:bg-slate-200';
+                }
+            }
+            UI.updateHUD();
+            MultiplayerSync.pushMyState();
+        },
+
+        getQuestionForStage(stageNum) {
+            let pool = QUESTION_BANK.filter(q => q.stage === stageNum && !State.usedQuestionIds.has(q.id));
+            if (pool.length === 0) {
+                pool = QUESTION_BANK.filter(q => q.stage === stageNum);
+            }
+            const chosen = pool[Math.floor(Math.random() * pool.length)];
+            State.usedQuestionIds.add(chosen.id);
+            return chosen;
+        },
+
+        openMission(nodeIndex) {
+            const node = World3D.missionNodes[nodeIndex];
+            if (!node || node.completed) return;
+            const q = this.getQuestionForStage(State.currentStage);
+            QuizModal.open(q, nodeIndex);
+        },
+
+        triggerNearestMission() {
+            const me = State.players.find(p => p.id === 'me');
+            if (!me) return;
+            const nextNode = World3D.missionNodes.find(n => !n.completed);
+            if (nextNode) {
+                World3D.targetPos = new THREE.Vector3(nextNode.mesh.position.x, 0, nextNode.mesh.position.z);
+                showToast('กำลังเดินไปหาเสาภารกิจถัดไป... ⭐', 1500);
+            }
+        },
+
+        completeMissionNode(nodeIndex) {
+            const node = World3D.missionNodes[nodeIndex];
+            if (!node || node.completed) return;
+            node.completed = true;
+            State.stageMissionsCompleted++;
+
+            // Turn pedestal green & burst stars
+            node.ring.material.color.setHex(0x22c55e);
+            node.ring.material.emissive.setHex(0x16a34a);
+            node.crystal.material.color.setHex(0xfacc15);
+            World3D.spawnStarBurst(node.mesh.position.x, 0.5, node.mesh.position.z, 26);
+
+            // Stage 3 Special Mechanic: Reveal Rainbow Bridge Planks progressively
+            if (State.currentStage === 3 && World3D.bridgePlanks.length > 0) {
+                const revealUntil = Math.min(World3D.bridgePlanks.length, (State.stageMissionsCompleted + 1) * 2 + 2);
+                for (let i = 0; i < revealUntil; i++) {
+                    World3D.bridgePlanks[i].material.opacity = 1.0;
+                }
+            }
+        },
+
+        handleStageVictory() {
+            AudioEngine.playVictoryFanfare();
+            const me = State.players.find(p => p.id === 'me');
+            if (me) {
+                World3D.spawnStarBurst(me.x, 1.5, me.z, 45);
+            }
+
+            const modal = document.getElementById('modal-victory');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const isFinal = State.currentStage >= 5;
+            document.getElementById('vic-title').textContent = isFinal
+                ? '🏆 พิชิตปราสาท RT สำเร็จครบทั้ง ๕ ด่าน!'
+                : `🎉 ผ่านด่านที่ ${toThaiNum(State.currentStage)} สำเร็จ!`;
+
+            document.getElementById('vic-subtitle').textContent = isFinal
+                ? 'ขอแสดงความยินดี! หนูได้รับเหรียญรางวัล “สุดยอดนักอ่าน RT ป.๑”'
+                : 'เก่งมากเลย! พร้อมเดินทางสู่ด่านต่อไปหรือยังจ๊ะ';
+
+            const nextBtn = document.getElementById('btn-vic-next-stage');
+            if (isFinal) {
+                nextBtn.classList.add('hidden');
+            } else {
+                nextBtn.classList.remove('hidden');
+            }
+
+            // Render Top 3 Podium
+            const sorted = [...State.players].sort((a, b) => ((b.compStars + b.raStars) - (a.compStars + a.raStars)));
+            const top3 = sorted.slice(0, 3);
+            const podiumOrder = [top3[1], top3[0], top3[2]].filter(Boolean); // 2nd, 1st, 3rd visual layout
+            const podiumEl = document.getElementById('vic-podium-list');
+            podiumEl.innerHTML = '';
+
+            podiumOrder.forEach((p) => {
+                const rank = sorted.indexOf(p) + 1;
+                const charCfg = CHARACTERS.find(c => c.id === p.charId) || CHARACTERS[0];
+                const total = (p.compStars || 0) + (p.raStars || 0);
+                const heightClass = rank === 1 ? 'h-28 bg-yellow-100 border-yellow-400' : (rank === 2 ? 'h-22 bg-slate-100 border-slate-300' : 'h-20 bg-orange-50 border-orange-300');
+                const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : '🥉');
+                podiumEl.innerHTML += `
+                    <div class="flex flex-col items-center">
+                        <div class="text-3xl mb-1">${charCfg.emoji}</div>
+                        <div class="font-bold text-xs text-slate-800 truncate max-w-[90px]">${p.name}</div>
+                        <div class="w-full ${heightClass} border-2 rounded-t-xl flex flex-col items-center justify-center p-1 mt-1">
+                            <span class="text-lg">${medal}</span>
+                            <span class="font-mali font-bold text-sm text-amber-900">⭐ ${toThaiNum(total)}</span>
+                        </div>
+                    </div>
+                `;
+            });
+        },
+
+        advanceToNextStage() {
+            const modal = document.getElementById('modal-victory');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (State.currentStage < 5) {
+                this.switchStage(State.currentStage + 1);
+                AudioEngine.speakThai(`เข้าสู่ ${STAGES[State.currentStage].title}`, 0.95);
+            }
+        },
+
+        confirmExitToMenu() {
+            UI.showHome();
+        }
+    };
+
+    /**
+     * =========================================================================
+     * 10. UI & TEACHER DASHBOARD CONTROLLERS
+     * =========================================================================
+     */
+    const UI = {
+        hideAllScreens() {
+            document.getElementById('screen-home').classList.add('hidden');
+            document.getElementById('screen-student-setup').classList.add('hidden');
+            document.getElementById('screen-hud').classList.add('hidden');
+            document.getElementById('screen-teacher').classList.add('hidden');
+        },
+
+        showHome() {
+            State.role = 'home';
+            this.hideAllScreens();
+            document.getElementById('screen-home').classList.remove('hidden');
+        },
+
+        showStudentSetup() {
+            this.hideAllScreens();
+            const scr = document.getElementById('screen-student-setup');
+            scr.classList.remove('hidden');
+            scr.classList.add('flex');
+            document.getElementById('setup-total-stars').textContent = toThaiNum(State.totalSavedStars);
+            this.renderCharacterGrid();
+        },
+
+        renderCharacterGrid() {
+            const grid = document.getElementById('character-grid');
+            grid.innerHTML = '';
+            CHARACTERS.forEach(c => {
+                const unlocked = State.totalSavedStars >= c.unlockStars;
+                const selected = State.charId === c.id;
+                const card = document.createElement('button');
+                card.className = `p-2.5 rounded-2xl border-3 flex flex-col items-center justify-center transition ${
+                    selected
+                        ? 'border-blue-600 bg-blue-100 scale-105 shadow-md'
+                        : (unlocked ? 'border-slate-200 bg-slate-50 hover:bg-blue-50' : 'border-slate-200 bg-slate-100 opacity-65')
+                }`;
+                card.innerHTML = `
+                    <div class="text-3xl sm:text-4xl mb-1">${unlocked ? c.emoji : '🔒'}</div>
+                    <div class="font-bold text-xs text-slate-800">${c.name}</div>
+                    <div class="text-[10px] font-bold ${unlocked ? 'text-emerald-600' : 'text-amber-700'}">
+                        ${unlocked ? 'พร้อมเล่น' : `ใช้ ${toThaiNum(c.unlockStars)} ดาว`}
+                    </div>
+                `;
+                card.onclick = () => {
+                    if (!unlocked) {
+                        showToast(`สะสมให้ครบ ${toThaiNum(c.unlockStars)} ดาว เพื่อปลดล็อก ${c.name} นะจ๊ะ!`);
+                        return;
+                    }
+                    State.charId = c.id;
+                    this.renderCharacterGrid();
+                };
+                grid.appendChild(card);
+            });
+        },
+
+        selectStudentPlayMode(mode) {
+            State.playMode = mode;
+            const bAdv = document.getElementById('btn-mode-adventure');
+            const bRa = document.getElementById('btn-mode-readaloud');
+            if (mode === 'adventure') {
+                bAdv.className = 'p-3.5 rounded-2xl border-4 border-emerald-500 bg-emerald-50 text-left transition flex items-center gap-3';
+                bRa.className = 'p-3.5 rounded-2xl border-3 border-slate-300 bg-slate-50 text-left transition flex items-center gap-3';
+            } else {
+                bRa.className = 'p-3.5 rounded-2xl border-4 border-pink-500 bg-pink-50 text-left transition flex items-center gap-3';
+                bAdv.className = 'p-3.5 rounded-2xl border-3 border-slate-300 bg-slate-50 text-left transition flex items-center gap-3';
+            }
+        },
+
+        updateHUD() {
+            const st = STAGES[State.currentStage] || STAGES[1];
+            document.getElementById('hud-stage-badge').textContent = `ด่านที่ ${toThaiNum(st.num)}`;
+            document.getElementById('hud-room-badge').textContent = `ห้อง ${State.roomCode}`;
+            document.getElementById('hud-stage-title').textContent = st.title;
+
+            const totalSessionStars = State.sessionStars + State.sessionReadAloudStars;
+            document.getElementById('hud-stars').textContent = toThaiNum(totalSessionStars);
+            document.getElementById('hud-coins').textContent = toThaiNum(State.sessionCoins);
+            document.getElementById('hud-progress').textContent = `${toThaiNum(State.stageMissionsCompleted)}/${toThaiNum(State.stageMissionsTotal)}`;
+
+            // Update Mini Leaderboard
+            const sorted = [...State.players].sort((a, b) => ((b.compStars + b.raStars) - (a.compStars + a.raStars)));
+            document.getElementById('hud-player-count').textContent = `${toThaiNum(sorted.length)} คน`;
+            const list = document.getElementById('hud-leaderboard-list');
+            list.innerHTML = '';
+            sorted.slice(0, 5).forEach((p, idx) => {
+                const total = (p.compStars || 0) + (p.raStars || 0);
+                const isMe = p.id === 'me';
+                list.innerHTML += `
+                    <div class="flex items-center justify-between px-2 py-0.5 rounded-lg ${isMe ? 'bg-yellow-100 font-bold text-amber-950' : 'text-slate-700'}">
+                        <span class="truncate max-w-[125px]">${toThaiNum(idx + 1)}. ${p.name}</span>
+                        <span class="font-bold text-amber-700">⭐ ${toThaiNum(total)}</span>
+                    </div>
+                `;
+            });
+        },
+
+        showTeacherDashboard() {
+            State.role = 'teacher';
+            if (State.players.length === 0) initClassroomPlayers();
+            this.hideAllScreens();
+            document.getElementById('screen-teacher').classList.remove('hidden');
+            TeacherPanel.refreshUI();
+        }
+    };
+
+    const TeacherPanel = {
+        generateNewRoom() {
+            const num = Math.floor(100 + Math.random() * 899);
+            State.roomCode = `RT${num}`;
+            document.getElementById('teacher-room-code').textContent = State.roomCode;
+            document.getElementById('input-room-code').value = State.roomCode;
+            showToast(`สร้างห้องเรียนใหม่รหัส ${State.roomCode} แล้ว`);
+        },
+
+        updateSettings() {
+            State.teacherSettings.stage = parseInt(document.getElementById('teacher-select-stage').value, 10);
+            State.teacherSettings.questionCount = parseInt(document.getElementById('teacher-select-count').value, 10);
+            State.teacherSettings.mode = document.getElementById('teacher-select-mode').value;
+            if (State.firebaseConnected && State.firebaseDb) {
+                State.firebaseDb.ref(`rooms/${State.roomCode}/settings`).set(State.teacherSettings);
+            }
+            showToast('บันทึกการตั้งค่าห้องเรียนเรียบร้อย');
+        },
+
+        startGame() {
+            State.teacherSettings.started = true;
+            State.teacherSettings.paused = false;
+            this.updateSettings();
+            showToast('▶️ เริ่มการแข่งขันแล้ว!');
+        },
+
+        togglePause() {
+            State.teacherSettings.paused = !State.teacherSettings.paused;
+            const btn = document.getElementById('btn-teacher-pause');
+            btn.textContent = State.teacherSettings.paused ? '▶️ เล่นต่อ' : '⏸️ หยุดชั่วคราว';
+            this.updateSettings();
+            showToast(State.teacherSettings.paused ? '⏸️ หยุดเกมชั่วคราวแล้ว' : '▶️ ดำเนินการแข่งขันต่อ');
+        },
+
+        endGame() {
+            showToast('🏁 จบการแข่งขัน! คุณครูสามารถดาวน์โหลดผลคะแนน CSV ได้ทันที');
+            this.refreshUI();
+        },
+
+        previewAsStudent() {
+            this.updateSettings();
+            Game.startInstantDemo();
+        },
+
+        simulateBotActivity() {
+            State.players.forEach(p => {
+                if (p.isAI) {
+                    p.compStars += Math.floor(1 + Math.random() * 3);
+                    if (Math.random() > 0.5) p.raStars += 2;
+                    p.stage = Math.min(5, p.stage + (Math.random() > 0.6 ? 1 : 0));
+                }
+            });
+            this.refreshUI();
+            showToast('อัปเดตคะแนนจำลองของนักเรียนในห้องแล้ว ⚡');
+        },
+
+        refreshUI() {
+            const tbody = document.getElementById('teacher-scoreboard-body');
+            tbody.innerHTML = '';
+
+            const sorted = [...State.players].sort((a, b) => ((b.compStars + b.raStars) - (a.compStars + a.raStars)));
+            sorted.forEach((p, idx) => {
+                const charCfg = CHARACTERS.find(c => c.id === p.charId) || CHARACTERS[0];
+                const total = (p.compStars || 0) + (p.raStars || 0);
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-2.5 font-bold text-slate-700">${toThaiNum(idx + 1)}</td>
+                        <td class="p-2.5 font-bold text-slate-900 flex items-center gap-2">
+                            <span class="text-xl">${charCfg.emoji}</span>
+                            <span>${p.name}</span>
+                        </td>
+                        <td class="p-2.5 text-slate-600">ด่านที่ ${toThaiNum(p.stage || 1)}</td>
+                        <td class="p-2.5 text-center font-bold text-blue-700">${toThaiNum(p.compStars || 0)}</td>
+                        <td class="p-2.5 text-center font-bold text-pink-700">${toThaiNum(p.raStars || 0)}</td>
+                        <td class="p-2.5 text-center font-mali font-bold text-amber-700 text-base">⭐ ${toThaiNum(total)}</td>
+                    </tr>
+                `;
+            });
+
+            // Render Frequent Mistakes List
+            const mList = document.getElementById('teacher-mistakes-list');
+            const mistakes = Object.values(State.mistakeLog).sort((a, b) => b.count - a.count);
+            if (mistakes.length === 0) {
+                mList.innerHTML = `
+                    <div class="p-3 bg-slate-50 rounded-xl text-slate-500 text-center">
+                        ยังไม่มีรายการตอบผิดในรอบนี้ (เมื่อนักเรียนตอบผิด ระบบจะบันทึกหัวข้อที่ควรทบทวนที่นี่อัตโนมัติ)
+                    </div>
+                `;
+            } else {
+                mList.innerHTML = mistakes.map(m => `
+                    <div class="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-bold text-rose-700">${m.cat}</div>
+                            <div class="font-semibold text-slate-800">${m.prompt}</div>
+                        </div>
+                        <span class="bg-rose-200 text-rose-900 font-bold px-2.5 py-1 rounded-lg text-xs shrink-0">
+                            ตอบผิด ${toThaiNum(m.count)} ครั้ง
+                        </span>
+                    </div>
+                `).join('');
+            }
+        },
+
+        exportCSV() {
+            // UTF-8 BOM for proper Thai character display in Microsoft Excel
+            const BOM = '\uFEFF';
+            const headers = ['อันดับ', 'รหัสห้อง', 'ชื่อนักเรียน', 'ด่านปัจจุบัน', 'คะแนนการอ่านรู้เรื่อง (ดาว)', 'คะแนนการอ่านออกเสียง (ดาว)', 'รวมคะแนนดาวทั้งหมด'];
+            const sorted = [...State.players].sort((a, b) => ((b.compStars + b.raStars) - (a.compStars + a.raStars)));
+
+            const rows = sorted.map((p, idx) => {
+                const comp = p.compStars || 0;
+                const ra = p.raStars || 0;
+                return [
+                    idx + 1,
+                    State.roomCode,
+                    `"${p.name}"`,
+                    p.stage || 1,
+                    comp,
+                    ra,
+                    comp + ra
+                ].join(',');
+            });
+
+            const csvContent = BOM + headers.join(',') + '\n' + rows.join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ผลประเมิน_RT_ป1_ห้อง_${State.roomCode}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดไฟล์ผลคะแนน CSV สำเร็จ! 📥');
+        }
+    };
+
+    /**
+     * =========================================================================
+     * 11. APPLICATION BOOTSTRAP ON WINDOW LOAD
+     * =========================================================================
+     */
+    window.onload = function () {
+        initClassroomPlayers();
+        World3D.init();
+
+        function animateLoop(time) {
+            requestAnimationFrame(animateLoop);
+            World3D.update(time);
+        }
+        requestAnimationFrame(animateLoop);
+    };
+    </script>
+</body>
+</html>
